@@ -1,16 +1,14 @@
 #!/usr/bin/env node
 
-import {getObjectTypedKeys, log} from '@augment-vir/common';
+import {getObjectTypedKeys} from '@augment-vir/common';
 import {parseArgs} from 'cli-vir';
 import {loadConfig} from 'config-vir';
-import {homedir} from 'node:os';
 import {resolve} from 'node:path';
 import {configShape, defaultConfigPath} from './config.js';
 import {ensureServices} from './ensure.js';
 import {revealFile} from './file.js';
 import {createInitParams, initArgs, runInit} from './init.js';
-import {formatServiceProcessList} from './list.js';
-import {listServiceProcessGroups} from './process.js';
+import {runList} from './list.js';
 import {runRestart} from './restart.js';
 
 const {configPath, serviceNames, ...initArgValues} = parseArgs(
@@ -21,7 +19,7 @@ const {configPath, serviceNames, ...initArgValues} = parseArgs(
             required: true,
             description: `
                 Path to a JSON, YAML, TOML, JavaScript, or TypeScript file containing the service check configuration.
-                Pass 'list' instead to list the running processes of services started by ensure-service.
+                Pass 'list' instead to list every service in the default config file, with the running processes of services started by ensure-service and the health of the rest.
                 Pass 'config' instead to show the default config file in your file explorer.
                 Pass 'init' instead to add the current directory as a service in the default config file and run that config once per minute through a cron.
                 Pass 'restart' instead to restart services from the default config file.
@@ -45,12 +43,7 @@ const {configPath, serviceNames, ...initArgValues} = parseArgs(
 );
 
 if (configPath === 'list') {
-    formatServiceProcessList({
-        homePath: homedir(),
-        processGroups: await listServiceProcessGroups(),
-    }).forEach(({colorKey, text}) => {
-        log[colorKey](text);
-    });
+    await runList();
 } else if (configPath === 'config') {
     await revealFile(defaultConfigPath);
 } else if (configPath === 'init') {

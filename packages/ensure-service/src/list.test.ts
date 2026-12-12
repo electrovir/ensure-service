@@ -17,6 +17,7 @@ const processGroups = parseServiceProcessGroups(
 describe(formatServiceProcessList.name, () => {
     it('separates services and shows how to stop each one', () => {
         const lines = formatServiceProcessList({
+            notStartedServiceHealth: {},
             homePath: '/home/user',
             processGroups,
         });
@@ -47,16 +48,75 @@ describe(formatServiceProcessList.name, () => {
         );
     });
 
-    it('says when nothing is running', () => {
+    it('lists configured services that ensure-service did not start by name with their health', () => {
+        const lines = formatServiceProcessList({
+            notStartedServiceHealth: {
+                ags: true,
+                web: false,
+            },
+            homePath: '/home/user',
+            processGroups: processGroups.filter(({serviceName}) => serviceName === 'hub'),
+        });
+
+        assert.deepEquals(lines, [
+            {
+                colorKey: LogColorKey.Plain,
+                text: '',
+            },
+            {
+                colorKey: LogColorKey.Info,
+                text: `${logColors.bold}ags${logColors.normalWeight} (healthy)`,
+            },
+            {
+                colorKey: LogColorKey.Faint,
+                text: '  not started by ensure-service, so its processes cannot be listed',
+            },
+            {
+                colorKey: LogColorKey.Plain,
+                text: '',
+            },
+            {
+                colorKey: LogColorKey.Info,
+                text: `${logColors.bold}hub${logColors.normalWeight} (2 processes)`,
+            },
+            {
+                colorKey: LogColorKey.Faint,
+                text: '  stop: kill -- -5686',
+            },
+            {
+                colorKey: LogColorKey.Faint,
+                text: '  5686  npm start ~/.config/hub-vir/config.json',
+            },
+            {
+                colorKey: LogColorKey.Faint,
+                text: '  5688  npm start ~/.config/hub-vir/config.json --port 9672',
+            },
+            {
+                colorKey: LogColorKey.Plain,
+                text: '',
+            },
+            {
+                colorKey: LogColorKey.Info,
+                text: `${logColors.bold}web${logColors.normalWeight} (unhealthy)`,
+            },
+            {
+                colorKey: LogColorKey.Faint,
+                text: '  not started by ensure-service, so its processes cannot be listed',
+            },
+        ]);
+    });
+
+    it('says when nothing is configured or running', () => {
         assert.deepEquals(
             formatServiceProcessList({
+                notStartedServiceHealth: {},
                 homePath: '/home/user',
                 processGroups: [],
             }),
             [
                 {
                     colorKey: LogColorKey.Warning,
-                    text: 'No services started by ensure-service are running.',
+                    text: 'No services are configured or started by ensure-service.',
                 },
             ],
         );

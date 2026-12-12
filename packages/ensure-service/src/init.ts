@@ -7,16 +7,14 @@ import {
 } from '@augment-vir/common';
 import {confirm, input, number} from '@inquirer/prompts';
 import {type ArgDefinitions, ArgValueType, FlagRequirement, type ParsedArgs} from 'cli-vir';
-import {loadConfig} from 'config-vir';
 import {homedir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {checkValidShape} from 'object-shape-tester';
 import {parseUrl} from 'url-vir';
 import {removeNonInteractiveBashGuard} from './bashrc.js';
 import {
-    configShape,
     defaultConfigPath,
-    resolveConfigServices,
+    loadDefaultConfigServices,
     resolveServiceOptions,
     serviceNameShape,
     type ServiceOptions,
@@ -407,14 +405,9 @@ export async function runInit({
         );
     }
 
-    const isTailscaleUsed = getObjectTypedValues(
-        resolveConfigServices(
-            await loadConfig({
-                configPath: defaultConfigPath,
-                configShape,
-            }),
-        ),
-    ).some((service) => service.useTailscaleService);
+    const isTailscaleUsed = getObjectTypedValues(await loadDefaultConfigServices()).some(
+        (service) => service.useTailscaleService,
+    );
     const tailscaleSetupMessages = isTailscaleUsed ? await createTailscaleSetupMessages() : [];
     await removeNonInteractiveBashGuard({
         bashrcPath: join(homePath, '.bashrc'),

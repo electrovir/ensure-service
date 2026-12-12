@@ -1,5 +1,5 @@
 import {assert} from '@augment-vir/assert';
-import {ensureArray, selectFrom, shellQuote} from '@augment-vir/common';
+import {ensureArray, logColors, selectFrom, shellQuote} from '@augment-vir/common';
 import {runShellCommand} from '@augment-vir/node';
 import {describe, it} from '@augment-vir/test';
 import {once} from 'node:events';
@@ -8,6 +8,7 @@ import {createServer, type Server} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {type ServiceOptions} from './config.js';
+import {killServiceProcessGroups} from './process.js';
 
 function createCheckServerOptions({
     logDirPath,
@@ -250,6 +251,130 @@ describe('cli.script.ts', () => {
             assert.isDefined(error);
             assert.isTrue(stderr.includes("No service named 'missing-service'"));
             await assert.throws(access(logDirPath));
+        } finally {
+            await rm(temporaryDirectory, {
+                force: true,
+                recursive: true,
+            });
+        }
+    });
+
+    it('lists configured services that ensure-service did not start with their health', async () => {
+        const server = createServer((_request, response) => {
+            response.end();
+        });
+        const healthyPort = await listenOnAvailablePort(server);
+        const closedServer = createServer();
+        const unhealthyPort = await listenOnAvailablePort(closedServer);
+        await closeServer(closedServer);
+        const temporaryDirectory = await mkdtemp(join(tmpdir(), 'ensure-service-'));
+
+        await writeDefaultConfig(temporaryDirectory, {
+            services: {
+                'healthy-service': createCheckServerOptions({
+                    logDirPath: join(temporaryDirectory, 'healthy-logs'),
+                    lockFilePath: join(temporaryDirectory, 'healthy.lock'),
+                    port: healthyPort,
+                }),
+                'unhealthy-service': createCheckServerOptions({
+                    logDirPath: join(temporaryDirectory, 'unhealthy-logs'),
+                    lockFilePath: join(temporaryDirectory, 'unhealthy.lock'),
+                    port: unhealthyPort,
+                }),
+            },
+        });
+
+        try {
+            const {error, stdout} = await runEnsureServiceCli('list', {
+                ...process.env,
+                HOME: temporaryDirectory,
+            });
+
+            assert.isUndefined(error);
+            assert.isTrue(
+                stdout.includes(
+                    `${logColors.bold}healthy-service${logColors.normalWeight} (healthy)`,
+                ),
+            );
+            assert.isTrue(
+                stdout.includes(
+                    `${logColors.bold}unhealthy-service${logColors.normalWeight} (unhealthy)`,
+                ),
+            );
+        } finally {
+            await closeServer(server);
+            await rm(temporaryDirectory, {
+                force: true,
+                recursive: true,
+            });
+        }
+    });
+
+    it('lists the processes of a configured service that ensure-service started', async () => {
+        const server = createServer();
+        const port = await listenOnAvailablePort(server);
+        /** Nothing may listen on the port, or the restart would kill this test's own process. */
+        await closeServer(server);
+        const temporaryDirectory = await mkdtemp(join(tmpdir(), 'ensure-service-'));
+        const serviceName = `list-test-${port}`;
+        const env = {
+            ...process.env,
+            HOME: temporaryDirectory,
+        };
+
+        await writeDefaultConfig(temporaryDirectory, {
+            services: {
+                [serviceName]: {
+                    ...createCheckServerOptions({
+                        logDirPath: join(temporaryDirectory, 'logs'),
+                        lockFilePath: join(temporaryDirectory, 'ensure.lock'),
+                        port,
+                    }),
+                    serviceStartCommand: `${shellQuote(process.execPath)} -e 'setInterval(() => {}, 1000)'`,
+                },
+            },
+        });
+
+        try {
+            assert.isUndefined(
+                (
+                    await runEnsureServiceCli(
+                        [
+                            'restart',
+                            serviceName,
+                        ],
+                        env,
+                    )
+                ).error,
+            );
+
+            const {error, stdout} = await runEnsureServiceCli('list', env);
+
+            assert.isUndefined(error);
+            assert.isTrue(
+                stdout.includes(
+                    `${logColors.bold}${serviceName}${logColors.normalWeight} (2 processes)`,
+                ),
+            );
+        } finally {
+            await killServiceProcessGroups(serviceName);
+            await rm(temporaryDirectory, {
+                force: true,
+                recursive: true,
+            });
+        }
+    });
+
+    it('rejects listing without a default config', async () => {
+        const temporaryDirectory = await mkdtemp(join(tmpdir(), 'ensure-service-'));
+
+        try {
+            const {error} = await runEnsureServiceCli('list', {
+                ...process.env,
+                HOME: temporaryDirectory,
+            });
+
+            assert.isDefined(error);
         } finally {
             await rm(temporaryDirectory, {
                 force: true,

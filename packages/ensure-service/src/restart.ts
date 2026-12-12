@@ -1,9 +1,8 @@
 import {assertWrap} from '@augment-vir/assert';
 import {awaitedForEach, getObjectTypedKeys, log} from '@augment-vir/common';
 import {select} from '@inquirer/prompts';
-import {loadConfig} from 'config-vir';
 import {rm} from 'node:fs/promises';
-import {configShape, defaultConfigPath, resolveConfigServices} from './config.js';
+import {defaultConfigPath, loadDefaultConfigServices} from './config.js';
 import {restartService} from './ensure.js';
 import {acquireLock} from './file.js';
 
@@ -16,12 +15,7 @@ import {acquireLock} from './file.js';
  * @throws Error if a service is being checked by another ensure-service run at the same time.
  */
 export async function runRestart(serviceNames: ReadonlyArray<string>) {
-    const services = resolveConfigServices(
-        await loadConfig({
-            configPath: defaultConfigPath,
-            configShape,
-        }),
-    );
+    const services = await loadDefaultConfigServices();
     const configServiceNames = getObjectTypedKeys(services);
 
     const missingServiceNames = serviceNames.filter(

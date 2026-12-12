@@ -4,6 +4,7 @@ import {
     type RequiredAndNotNull,
 } from '@augment-vir/common';
 import {Type} from '@sinclair/typebox';
+import {loadConfig} from 'config-vir';
 import {atLeastOneDurationShape} from 'date-vir';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
@@ -193,4 +194,20 @@ export function resolveConfigServices({
             },
         });
     });
+}
+
+/**
+ * Load the config at {@link defaultConfigPath} and resolve its services with
+ * {@link resolveConfigServices}.
+ *
+ * @category Internal
+ * @throws Error if the default config file is missing or invalid.
+ */
+export async function loadDefaultConfigServices() {
+    return resolveConfigServices(
+        await loadConfig({
+            configPath: defaultConfigPath,
+            configShape,
+        }),
+    );
 }
