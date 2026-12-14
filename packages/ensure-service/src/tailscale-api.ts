@@ -233,7 +233,7 @@ export async function upsertTailscaleService({
                 : {}),
             name: tailscaleServiceName,
             ports: [
-                ...(existing.Ok?.responseData.ports ?? []),
+                ...(existing.Ok?.responseData.ports || []),
                 'tcp:443',
             ],
         },

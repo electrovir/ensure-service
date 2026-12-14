@@ -117,9 +117,7 @@ export function createTailscaleCli(): TailscaleCli {
                     ])
                 ).stdout,
             );
-            assertValidShape(status, tailscaleStatusShape, {
-                allowExtraKeys: true,
-            });
+            assertValidShape(status, tailscaleStatusShape);
 
             return status.Self.ID;
         },
@@ -133,9 +131,7 @@ export function createTailscaleCli(): TailscaleCli {
                     ])
                 ).stdout,
             );
-            assertValidShape(serveStatus, tailscaleServeStatusShape, {
-                allowExtraKeys: true,
-            });
+            assertValidShape(serveStatus, tailscaleServeStatusShape);
 
             return getObjectTypedEntries(
                 serveStatus.Services?.[tailscaleServiceName]?.Web || {},

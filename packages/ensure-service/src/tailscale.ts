@@ -127,7 +127,7 @@ export function createTailscaleAccessTokenGetter({
     let accessTokenPromise: Promise<string> | undefined;
 
     return () => {
-        accessTokenPromise ??= fetchKeyFileAccessToken({
+        accessTokenPromise ||= fetchKeyFileAccessToken({
             client,
             keyFilePath,
         });

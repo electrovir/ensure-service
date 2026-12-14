@@ -30,9 +30,7 @@ export function createTailscaleOperatorCommand({
     });
 
     if (
-        !checkValidShape(preferences, tailscalePreferencesShape, {
-            allowExtraKeys: true,
-        }) ||
+        !checkValidShape(preferences, tailscalePreferencesShape) ||
         preferences.OperatorUser === username
     ) {
         return undefined;

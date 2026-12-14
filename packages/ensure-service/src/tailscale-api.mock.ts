@@ -105,7 +105,7 @@ export function createMockTailscaleHost() {
                     const tailscaleService = {
                         ...requestData,
                         addrs:
-                            tailscaleServices[serviceName]?.addrs ??
+                            tailscaleServices[serviceName]?.addrs ||
                             createRandomTailscaleAddresses(),
                     };
                     tailscaleServices[serviceName] = tailscaleService;
