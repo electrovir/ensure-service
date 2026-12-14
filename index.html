@@ -1,5 +1,5 @@
-<!DOCTYPE html><html class="default" lang="en" data-base="./"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>ensure-service - v0.5.0</title><meta name="description" content="Documentation for ensure-service"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="assets/style.css?cache=1797259522965"/><link rel="stylesheet" href="assets/highlight.css?cache=1797259522965"/><script defer src="assets/main.js?cache=1797259522965"></script><script async src="assets/icons.js?cache=1797259522965" id="tsd-icons-script"></script><script async src="assets/search.js?cache=1797259522965" id="tsd-search-script"></script><script async src="assets/navigation.js?cache=1797259522965" id="tsd-nav-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
-<div class="tsd-toolbar-contents container"><a href="index.html" class="title">ensure-service - v0.5.0</a>
+<!DOCTYPE html><html class="default" lang="en" data-base="./"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>ensure-service - v0.6.0</title><meta name="description" content="Documentation for ensure-service"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="assets/style.css?cache=1797262754696"/><link rel="stylesheet" href="assets/highlight.css?cache=1797262754696"/><script defer src="assets/main.js?cache=1797262754696"></script><script async src="assets/icons.js?cache=1797262754696" id="tsd-icons-script"></script><script async src="assets/search.js?cache=1797262754696" id="tsd-search-script"></script><script async src="assets/navigation.js?cache=1797262754696" id="tsd-nav-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="index.html" class="title">ensure-service - v0.6.0</a>
 <div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
 <ul role="listbox" id="tsd-search-results"></ul>
 <div id="tsd-search-status" aria-live="polite" aria-atomic="true">
@@ -7,7 +7,7 @@
 <div class="container container-main">
 <div class="col-content">
 <div class="tsd-page-title">
-<h1>ensure-service - v0.5.0</h1></div>
+<h1>ensure-service - v0.6.0</h1></div>
 <div class="tsd-panel tsd-typography"><h1 id="ensure-service" class="tsd-anchor-link">ensure-service<a href="#ensure-service" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h1>
 <p>Restarts a configured service when its local HTTP health check fails. Most effective when run once per minute, which <code>ensure-service init</code> sets up.</p>
 <h2 id="install" class="tsd-anchor-link">Install<a href="#install" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
@@ -38,6 +38,7 @@
 </li>
 <li>If any service in the config uses Tailscale, on Linux, prints the <code>sudo tailscale set --operator=&lt;user&gt;</code> command to run if you are not already Tailscale's operator, since Tailscale Services cannot be published from cron without it.</li>
 </ol>
+<p>To only do steps 2 through 5, see <a href="#scheduling-an-existing-config">Scheduling an existing config</a>.</p>
 <p>Init asks for each service's name, suggesting one based on its directory (lowercased, with other characters turned into <code>-</code>), and its port. It then asks for <code>serviceStartCommand</code>, <code>startServiceCwd</code>, <code>healthCheckUrl</code>, and <code>useTailscaleService</code> (see <a href="#config">Config</a>). Leave an answer blank to keep that option at its default. <code>startServiceCwd</code> defaults to the current directory, and the others are left out of the config. Init skips the <code>useTailscaleService</code> question when the config already sets <code>useTailscaleService</code> at the top level. Each question is also skipped when its flag is given, so passing every prompted flag runs init without prompts. Pass <code>--skip-prompts</code> to skip every question, treating each one without a flag as left blank. Rerunning from a directory that is already configured leaves the config unchanged. If the existing config file is not a valid config, it is replaced with a new one containing only the current service.</p>
 <table>
 <thead>
@@ -105,6 +106,12 @@
 </ul>
 <p>Any file format supported by <a href="https://www.npmjs.com/package/config-vir"><code>config-vir</code></a> may be used for the config file.</p>
 <p>There is also a JS API exported by this package that you can import and use (see the types exported by this package to know how to use it)</p>
+<h2 id="scheduling-an-existing-config" class="tsd-anchor-link">Scheduling an existing config<a href="#scheduling-an-existing-config" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Do steps 2 through 5 of <a href="#init">Init</a> without adding a service, for example to schedule an existing <code>~/.config/ensure-service/config.json</code> on a new machine or to reload the LaunchAgent:</p>
+<pre><code class="sh"><span class="hl-0">ensure-service</span><span class="hl-1"> </span><span class="hl-2">install</span>
+</code><button type="button">Copy</button></pre>
+
+<p>It fails when <code>~/.config/ensure-service/config.json</code> does not exist.</p>
 <h2 id="opening-the-config" class="tsd-anchor-link">Opening the config<a href="#opening-the-config" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>Show <code>~/.config/ensure-service/config.json</code> (the file <code>ensure-service init</code> writes) in your file explorer:</p>
 <pre><code class="sh"><span class="hl-0">ensure-service</span><span class="hl-1"> </span><span class="hl-2">config</span>
@@ -230,13 +237,14 @@
 <li><a href="#install"><span>Install</span></a></li>
 <li><a href="#init"><span>Init</span></a></li>
 <li><a href="#usage"><span>Usage</span></a></li>
+<li><a href="#scheduling-an-existing-config"><span>Scheduling an existing config</span></a></li>
 <li><a href="#opening-the-config"><span>Opening the config</span></a></li>
 <li><a href="#restarting-services"><span>Restarting services</span></a></li>
 <li><a href="#finding-service-processes"><span>Finding service processes</span></a></li>
 <li><a href="#config"><span>Config</span></a></li>
 <li><a href="#tailscale"><span>Tailscale</span></a></li></ul></div></details></div>
 <div class="site-menu">
-<nav class="tsd-navigation"><a href="modules.html">ensure-service - v0.5.0</a>
+<nav class="tsd-navigation"><a href="modules.html">ensure-service - v0.6.0</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">
 <li>Loading...</li></ul></nav></div></div></div><footer>
 <p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
