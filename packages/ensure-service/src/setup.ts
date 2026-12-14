@@ -1,16 +1,61 @@
 // cspell:word bootout
 
-import {log, shellQuote, wrapInTry} from '@augment-vir/common';
-import {runShellCommand} from '@augment-vir/node';
+import {getObjectTypedValues, shellQuote, wrapInTry} from '@augment-vir/common';
+import {currentOperatingSystem, OperatingSystem, runShellCommand} from '@augment-vir/node';
 import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
-import {tmpdir, userInfo} from 'node:os';
+import {homedir, tmpdir, userInfo} from 'node:os';
 import {dirname, join} from 'node:path';
+import {removeNonInteractiveBashGuard} from './bashrc.js';
+import {defaultConfigPath, loadDefaultConfigServices} from './config.js';
 import {createEnsureServiceCrontab} from './cron.js';
 import {
     createEnsureServiceLaunchAgentPath,
     createEnsureServiceLaunchAgentPlist,
     ensureServiceLaunchAgentLabel,
 } from './launch-agent.js';
+import {findTailscaleOperatorCommand} from './tailscale-operator.js';
+import {
+    defaultTailscaleKeyFilePath,
+    ensureTailscaleKeyFile,
+    readTailscaleOauthClient,
+} from './tailscale.js';
+
+/**
+ * Run the default config file once per minute, through a LaunchAgent on macOS and a cron elsewhere.
+ * Also removes non-interactive Bash guards from `~/.bashrc`. When a configured service uses
+ * Tailscale Services, it creates the Tailscale key file and reports the Tailscale setup steps left.
+ * The schedule runs the globally installed `ensure-service`, which this does not install.
+ *
+ * @category Main
+ * @returns Messages describing what changed and any setup steps left.
+ * @throws Error if the default config file is missing or invalid, or the crontab cannot be read.
+ */
+export async function installEnsureService() {
+    const homePath = homedir();
+    const isTailscaleUsed = getObjectTypedValues(await loadDefaultConfigServices()).some(
+        (service) => service.useTailscaleService,
+    );
+    const tailscaleSetupMessages = isTailscaleUsed ? await createTailscaleSetupMessages() : [];
+    await removeNonInteractiveBashGuard({
+        bashrcPath: join(homePath, '.bashrc'),
+    });
+    const scheduleInstallers: Record<OperatingSystem, typeof installEnsureServiceCron> = {
+        [OperatingSystem.Linux]: installEnsureServiceCron,
+        [OperatingSystem.Mac]: installEnsureServiceLaunchAgent,
+        [OperatingSystem.Windows]: installEnsureServiceCron,
+    };
+    const didChangeSchedule = await scheduleInstallers[currentOperatingSystem]({
+        configPath: defaultConfigPath,
+        homePath,
+    });
+
+    return [
+        ...tailscaleSetupMessages,
+        didChangeSchedule
+            ? 'Configured ensure-service to run once per minute.'
+            : 'ensure-service already runs once per minute.',
+    ];
+}
 
 /**
  * Add the managed ensure-service command and shell environment to the user's crontab.
@@ -85,8 +130,7 @@ async function updateCrontab(createNewCrontab: (currentCrontab: string) => strin
     const crontabOutput = await runShellCommand('crontab -l');
 
     if (crontabOutput.error && !crontabOutput.stderr.includes('no crontab')) {
-        log.error('Unable to read the current crontab.');
-        return false;
+        throw new Error(`Unable to read the current crontab: ${crontabOutput.stderr}`);
     }
 
     const currentCrontab = crontabOutput.error ? '' : crontabOutput.stdout;
@@ -119,4 +163,33 @@ async function updateCrontab(createNewCrontab: (currentCrontab: string) => strin
     }
 
     return true;
+}
+
+/**
+ * Create the Tailscale key file if it's missing and list the setup steps left to use Tailscale
+ * Services on this device.
+ */
+async function createTailscaleSetupMessages() {
+    await ensureTailscaleKeyFile(defaultTailscaleKeyFilePath);
+    /** An invalid key file still needs filling in, so it gets the same message as an empty one. */
+    const tailscaleOauthClient = await wrapInTry(
+        () => readTailscaleOauthClient(defaultTailscaleKeyFilePath),
+        {
+            fallbackValue: undefined,
+        },
+    );
+    const tailscaleOperatorCommand = await findTailscaleOperatorCommand();
+
+    return [
+        ...(tailscaleOauthClient
+            ? []
+            : [
+                  `To use Tailscale Services, fill in ${defaultTailscaleKeyFilePath}.`,
+              ]),
+        ...(tailscaleOperatorCommand
+            ? [
+                  `To use Tailscale Services on this device, also run '${tailscaleOperatorCommand}' once.`,
+              ]
+            : []),
+    ];
 }

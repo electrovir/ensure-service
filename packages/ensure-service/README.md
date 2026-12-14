@@ -38,6 +38,8 @@ This installs `ensure-service` globally, unless it's already installed globally,
     - [explanation](https://electrovir.com/post/2025-08-16-T02-cron-jobs-that-dont-suck)
 5. If any service in the config uses Tailscale, on Linux, prints the `sudo tailscale set --operator=<user>` command to run if you are not already Tailscale's operator, since Tailscale Services cannot be published from cron without it.
 
+To only do steps 2 through 5, see [Scheduling an existing config](#scheduling-an-existing-config).
+
 Init asks for each service's name, suggesting one based on its directory (lowercased, with other characters turned into `-`), and its port. It then asks for `serviceStartCommand`, `startServiceCwd`, `healthCheckUrl`, and `useTailscaleService` (see [Config](#config)). Leave an answer blank to keep that option at its default. `startServiceCwd` defaults to the current directory, and the others are left out of the config. Init skips the `useTailscaleService` question when the config already sets `useTailscaleService` at the top level. Each question is also skipped when its flag is given, so passing every prompted flag runs init without prompts. Pass `--skip-prompts` to skip every question, treating each one without a flag as left blank. Rerunning from a directory that is already configured leaves the config unchanged. If the existing config file is not a valid config, it is replaced with a new one containing only the current service.
 
 | Flag                              | Description                                                                                                                              |
@@ -65,6 +67,16 @@ This package is primarily intended to be used via CLI:
 Any file format supported by [`config-vir`](https://www.npmjs.com/package/config-vir) may be used for the config file.
 
 There is also a JS API exported by this package that you can import and use (see the types exported by this package to know how to use it)
+
+## Scheduling an existing config
+
+Do steps 2 through 5 of [Init](#init) without adding a service, for example to schedule an existing `~/.config/ensure-service/config.json` on a new machine or to reload the LaunchAgent:
+
+```sh
+ensure-service install
+```
+
+It fails when `~/.config/ensure-service/config.json` does not exist.
 
 ## Opening the config
 

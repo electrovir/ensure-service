@@ -1,33 +1,17 @@
-import {
-    getObjectTypedValues,
-    log,
-    omitObjectKeys,
-    type PartialWithUndefined,
-    wrapInTry,
-} from '@augment-vir/common';
-import {currentOperatingSystem, OperatingSystem} from '@augment-vir/node';
+import {log, omitObjectKeys, type PartialWithUndefined, wrapInTry} from '@augment-vir/common';
 import {confirm, input, number} from '@inquirer/prompts';
 import {type ArgDefinitions, ArgValueType, FlagRequirement, type ParsedArgs} from 'cli-vir';
-import {homedir} from 'node:os';
-import {join, resolve} from 'node:path';
+import {resolve} from 'node:path';
 import {checkValidShape} from 'object-shape-tester';
 import {parseUrl} from 'url-vir';
-import {removeNonInteractiveBashGuard} from './bashrc.js';
 import {
     defaultConfigPath,
-    loadDefaultConfigServices,
     resolveServiceOptions,
     serviceNameShape,
     type ServiceOptions,
 } from './config.js';
 import {ConfigUpdate, createEnsureServiceConfig} from './create-config.js';
-import {installEnsureServiceCron, installEnsureServiceLaunchAgent} from './setup.js';
-import {findTailscaleOperatorCommand} from './tailscale-operator.js';
-import {
-    defaultTailscaleKeyFilePath,
-    ensureTailscaleKeyFile,
-    readTailscaleOauthClient,
-} from './tailscale.js';
+import {installEnsureService} from './setup.js';
 
 /**
  * CLI flags accepted by `ensure-service init` and `create-ensure-service`.
@@ -321,43 +305,12 @@ async function promptForServiceOptions({
 }
 
 /**
- * Create the Tailscale key file if it's missing and list the setup steps left to use Tailscale
- * Services on this device.
- */
-async function createTailscaleSetupMessages() {
-    await ensureTailscaleKeyFile(defaultTailscaleKeyFilePath);
-    /** An invalid key file still needs filling in, so it gets the same message as an empty one. */
-    const tailscaleOauthClient = await wrapInTry(
-        () => readTailscaleOauthClient(defaultTailscaleKeyFilePath),
-        {
-            fallbackValue: undefined,
-        },
-    );
-    const tailscaleOperatorCommand = await findTailscaleOperatorCommand();
-
-    return [
-        ...(tailscaleOauthClient
-            ? []
-            : [
-                  `To use Tailscale Services, fill in ${defaultTailscaleKeyFilePath}.`,
-              ]),
-        ...(tailscaleOperatorCommand
-            ? [
-                  `To use Tailscale Services on this device, also run '${tailscaleOperatorCommand}' once.`,
-              ]
-            : []),
-    ];
-}
-
-/**
- * Configure the current directory as a service and run ensure-service once per minute, through a
- * LaunchAgent on macOS and a cron elsewhere, then log what changed. When the current directory is
- * not already configured, prompts for the service's name, port, start command, the directory to run
- * it from, health check URL, and `useTailscaleService` (blank answers leave them at their
- * defaults). Each prompt is skipped when its value is given, and every prompt is skipped when
- * `shouldSkipPrompts` is set. The `useTailscaleService` prompt is also skipped when the config sets
- * it at the top level. The schedule runs the globally installed `ensure-service`, which this does
- * not install.
+ * Configure the current directory as a service, then {@link installEnsureService} and log what
+ * changed. When the current directory is not already configured, prompts for the service's name,
+ * port, start command, the directory to run it from, health check URL, and `useTailscaleService`
+ * (blank answers leave them at their defaults). Each prompt is skipped when its value is given, and
+ * every prompt is skipped when `shouldSkipPrompts` is set. The `useTailscaleService` prompt is also
+ * skipped when the config sets it at the top level.
  *
  * @category Main
  */
@@ -374,8 +327,6 @@ export async function runInit({
         shouldSkipPrompts: boolean;
     }>
 >) {
-    const homePath = homedir();
-
     const configResult = await createEnsureServiceConfig({
         configPath: defaultConfigPath,
         cwd: process.cwd(),
@@ -407,23 +358,6 @@ export async function runInit({
         );
     }
 
-    const isTailscaleUsed = getObjectTypedValues(await loadDefaultConfigServices()).some(
-        (service) => service.useTailscaleService,
-    );
-    const tailscaleSetupMessages = isTailscaleUsed ? await createTailscaleSetupMessages() : [];
-    await removeNonInteractiveBashGuard({
-        bashrcPath: join(homePath, '.bashrc'),
-    });
-    const scheduleInstallers: Record<OperatingSystem, typeof installEnsureServiceCron> = {
-        [OperatingSystem.Linux]: installEnsureServiceCron,
-        [OperatingSystem.Mac]: installEnsureServiceLaunchAgent,
-        [OperatingSystem.Windows]: installEnsureServiceCron,
-    };
-    const didChangeSchedule = await scheduleInstallers[currentOperatingSystem]({
-        configPath: defaultConfigPath,
-        homePath,
-    });
-
     const configUpdateMessages: Record<ConfigUpdate, string> = {
         [ConfigUpdate.Created]: `Created ${defaultConfigPath} with service '${configResult.serviceName}' on port ${configResult.servicePort}.`,
         [ConfigUpdate.Added]: `Added service '${configResult.serviceName}' on port ${configResult.servicePort} to ${defaultConfigPath}.`,
@@ -433,12 +367,7 @@ export async function runInit({
     log.success(
         [
             configUpdateMessages[configResult.configUpdate],
-            ...tailscaleSetupMessages,
-            ...(didChangeSchedule
-                ? [
-                      'Configured ensure-service to run once per minute.',
-                  ]
-                : []),
+            ...(await installEnsureService()),
         ].join('\n'),
     );
 }

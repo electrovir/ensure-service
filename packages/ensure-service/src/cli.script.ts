@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import {getObjectTypedKeys} from '@augment-vir/common';
+import {getObjectTypedKeys, log} from '@augment-vir/common';
 import {parseArgs} from 'cli-vir';
 import {loadConfig} from 'config-vir';
 import {resolve} from 'node:path';
@@ -10,6 +10,7 @@ import {revealFile} from './file.js';
 import {createInitParams, initArgs, runInit} from './init.js';
 import {runList} from './list.js';
 import {runRestart} from './restart.js';
+import {installEnsureService} from './setup.js';
 
 const {configPath, serviceNames, ...initArgValues} = parseArgs(
     process.argv,
@@ -22,6 +23,7 @@ const {configPath, serviceNames, ...initArgValues} = parseArgs(
                 Pass 'list' instead to list every service in the default config file, with the running processes of services started by ensure-service and the health of the rest.
                 Pass 'config' instead to show the default config file in your file explorer.
                 Pass 'init' instead to add the current directory as a service in the default config file and run that config once per minute.
+                Pass 'install' instead to only run the default config file once per minute.
                 Pass 'restart' instead to restart services from the default config file.
             `,
         },
@@ -48,6 +50,8 @@ if (configPath === 'list') {
     await revealFile(defaultConfigPath);
 } else if (configPath === 'init') {
     await runInit(createInitParams(initArgValues));
+} else if (configPath === 'install') {
+    log.success((await installEnsureService()).join('\n'));
 } else if (configPath === 'restart') {
     await runRestart(serviceNames);
 } else {

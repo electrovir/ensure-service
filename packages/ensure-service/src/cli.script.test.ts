@@ -382,4 +382,23 @@ describe('cli.script.ts', () => {
             });
         }
     });
+
+    it('rejects installing without a default config, before changing anything', async () => {
+        const temporaryDirectory = await mkdtemp(join(tmpdir(), 'ensure-service-'));
+
+        try {
+            const {error} = await runEnsureServiceCli('install', {
+                ...process.env,
+                HOME: temporaryDirectory,
+            });
+
+            assert.isDefined(error);
+            assert.isEmpty(await readdir(temporaryDirectory));
+        } finally {
+            await rm(temporaryDirectory, {
+                force: true,
+                recursive: true,
+            });
+        }
+    });
 });
