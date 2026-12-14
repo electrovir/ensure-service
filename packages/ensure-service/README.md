@@ -1,6 +1,6 @@
 # ensure-service
 
-Restarts a configured service when its local HTTP health check fails. Most effective when triggered via cron.
+Restarts a configured service when its local HTTP health check fails. Most effective when run once per minute, which `ensure-service init` sets up.
 
 ## Install
 
@@ -18,7 +18,7 @@ npm i -g ensure-service
 
 ## Init
 
-To set up this package and install a cron for it on a fresh server, run the following from the directory of the service you want to keep running:
+To set up this package and schedule it on a fresh server, run the following from the directory of the service you want to keep running:
 
 ```sh
 npm init ensure-service
@@ -28,14 +28,14 @@ This installs `ensure-service` globally, unless it's already installed globally,
 
 1. Adds a service for the current directory to `~/.config/ensure-service/config.json`, creating the file if needed. Run it again from another directory to add another service.
 2. Removes non-interactive Bash guards from `~/.bashrc` when present.
-3. Adds the following to the top of your crontab, so every cron job runs in bash with `~/.bashrc` loaded:
+3. On macOS, installs and loads a LaunchAgent at `~/Library/LaunchAgents/com.electrovir.ensure-service.plist` that runs `ensure-service ~/.config/ensure-service/config.json` once per minute in bash with `~/.bashrc` loaded. It does not touch your crontab. A LaunchAgent runs in your login session, so services it starts can read your login keychain. Processes started from cron cannot, which logs out tools that keep credentials there, such as Claude Code.
+4. Elsewhere, adds the following to the top of your crontab, so every cron job runs in bash with `~/.bashrc` loaded, and adds a once-per-minute cron command that runs `ensure-service ~/.config/ensure-service/config.json` to the end of your crontab:
     ```
     SHELL=/bin/bash
     HOME=<your home directory>
     BASH_ENV=$HOME/.bashrc
     ```
     - [explanation](https://electrovir.com/post/2025-08-16-T02-cron-jobs-that-dont-suck)
-4. Adds a once-per-minute cron command that runs `ensure-service ~/.config/ensure-service/config.json` to the end of your crontab.
 5. If any service in the config uses Tailscale, on Linux, prints the `sudo tailscale set --operator=<user>` command to run if you are not already Tailscale's operator, since Tailscale Services cannot be published from cron without it.
 
 Init asks for each service's name, suggesting one based on its directory (lowercased, with other characters turned into `-`), and its port. It then asks for `serviceStartCommand`, `startServiceCwd`, `healthCheckUrl`, and `useTailscaleService` (see [Config](#config)). Leave an answer blank to keep that option at its default. `startServiceCwd` defaults to the current directory, and the others are left out of the config. Init skips the `useTailscaleService` question when the config already sets `useTailscaleService` at the top level. Each question is also skipped when its flag is given, so passing every prompted flag runs init without prompts. Pass `--skip-prompts` to skip every question, treating each one without a flag as left blank. Rerunning from a directory that is already configured leaves the config unchanged. If the existing config file is not a valid config, it is replaced with a new one containing only the current service.
@@ -82,7 +82,7 @@ Restart services from `~/.config/ensure-service/config.json` right away, even if
 ensure-service restart api web-app
 ```
 
-With no service names, it asks which one service to restart. It fails without restarting anything if a name is not in the config, and it fails for a service that a cron run is checking at the same moment.
+With no service names, it asks which one service to restart. It fails without restarting anything if a name is not in the config, and it fails for a service that a scheduled run is checking at the same moment.
 
 ## Finding service processes
 
@@ -92,7 +92,7 @@ Each service started by ensure-service runs in its own process group, led by a s
 ensure-service list
 ```
 
-A configured service that ensure-service did not start, such as one started by hand in a terminal, has no labeled shell, so its processes cannot be listed. It is listed with the result of its health check instead, run the same way as on each cron run. Running services that ensure-service started but that are no longer in the config are still listed.
+A configured service that ensure-service did not start, such as one started by hand in a terminal, has no labeled shell, so its processes cannot be listed. It is listed with the result of its health check instead, run the same way as on each scheduled run. Running services that ensure-service started but that are no longer in the config are still listed.
 
 To stop a service and everything it started, run `kill -- -<process group>` for each process group that `ensure-service list` prints for it.
 

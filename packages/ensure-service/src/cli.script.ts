@@ -21,7 +21,7 @@ const {configPath, serviceNames, ...initArgValues} = parseArgs(
                 Path to a JSON, YAML, TOML, JavaScript, or TypeScript file containing the service check configuration.
                 Pass 'list' instead to list every service in the default config file, with the running processes of services started by ensure-service and the health of the rest.
                 Pass 'config' instead to show the default config file in your file explorer.
-                Pass 'init' instead to add the current directory as a service in the default config file and run that config once per minute through a cron.
+                Pass 'init' instead to add the current directory as a service in the default config file and run that config once per minute.
                 Pass 'restart' instead to restart services from the default config file.
             `,
         },

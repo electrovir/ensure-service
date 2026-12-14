@@ -5,6 +5,7 @@ import {
     type PartialWithUndefined,
     wrapInTry,
 } from '@augment-vir/common';
+import {currentOperatingSystem, OperatingSystem} from '@augment-vir/node';
 import {confirm, input, number} from '@inquirer/prompts';
 import {type ArgDefinitions, ArgValueType, FlagRequirement, type ParsedArgs} from 'cli-vir';
 import {homedir} from 'node:os';
@@ -20,7 +21,7 @@ import {
     type ServiceOptions,
 } from './config.js';
 import {ConfigUpdate, createEnsureServiceConfig} from './create-config.js';
-import {installEnsureServiceCron} from './setup.js';
+import {installEnsureServiceCron, installEnsureServiceLaunchAgent} from './setup.js';
 import {findTailscaleOperatorCommand} from './tailscale-operator.js';
 import {
     defaultTailscaleKeyFilePath,
@@ -349,13 +350,14 @@ async function createTailscaleSetupMessages() {
 }
 
 /**
- * Configure the current directory as a service and run ensure-service once per minute through a
- * cron, then log what changed. When the current directory is not already configured, prompts for
- * the service's name, port, start command, the directory to run it from, health check URL, and
- * `useTailscaleService` (blank answers leave them at their defaults). Each prompt is skipped when
- * its value is given, and every prompt is skipped when `shouldSkipPrompts` is set. The
- * `useTailscaleService` prompt is also skipped when the config sets it at the top level. The cron
- * runs the globally installed `ensure-service`, which this does not install.
+ * Configure the current directory as a service and run ensure-service once per minute, through a
+ * LaunchAgent on macOS and a cron elsewhere, then log what changed. When the current directory is
+ * not already configured, prompts for the service's name, port, start command, the directory to run
+ * it from, health check URL, and `useTailscaleService` (blank answers leave them at their
+ * defaults). Each prompt is skipped when its value is given, and every prompt is skipped when
+ * `shouldSkipPrompts` is set. The `useTailscaleService` prompt is also skipped when the config sets
+ * it at the top level. The schedule runs the globally installed `ensure-service`, which this does
+ * not install.
  *
  * @category Main
  */
@@ -412,7 +414,12 @@ export async function runInit({
     await removeNonInteractiveBashGuard({
         bashrcPath: join(homePath, '.bashrc'),
     });
-    const didChangeCron = await installEnsureServiceCron({
+    const scheduleInstallers: Record<OperatingSystem, typeof installEnsureServiceCron> = {
+        [OperatingSystem.Linux]: installEnsureServiceCron,
+        [OperatingSystem.Mac]: installEnsureServiceLaunchAgent,
+        [OperatingSystem.Windows]: installEnsureServiceCron,
+    };
+    const didChangeSchedule = await scheduleInstallers[currentOperatingSystem]({
         configPath: defaultConfigPath,
         homePath,
     });
@@ -427,7 +434,7 @@ export async function runInit({
         [
             configUpdateMessages[configResult.configUpdate],
             ...tailscaleSetupMessages,
-            ...(didChangeCron
+            ...(didChangeSchedule
                 ? [
                       'Configured ensure-service to run once per minute.',
                   ]

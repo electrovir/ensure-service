@@ -1,5 +1,17 @@
 import {shellQuote} from '@augment-vir/common';
 
+const everyMinuteCronSchedule = '* * * * * ';
+const ensureServiceCommandPrefix = 'ensure-service ';
+
+/**
+ * Create the shell command that the cron entry and the macOS LaunchAgent run.
+ *
+ * @category Internal
+ */
+export function createEnsureServiceCommand(configPath: string) {
+    return ensureServiceCommandPrefix + shellQuote(configPath);
+}
+
 /**
  * Create the idempotent crontab content that runs ensure-service once per minute: shell setup at
  * the top and the ensure-service entry last. Existing setup lines and entries are replaced.
@@ -24,7 +36,8 @@ export function createEnsureServiceCrontab({
         .split('\n')
         .filter((line) => {
             return (
-                !environmentLines.includes(line) && !line.startsWith('* * * * * ensure-service ')
+                !environmentLines.includes(line) &&
+                !line.startsWith(everyMinuteCronSchedule + ensureServiceCommandPrefix)
             );
         })
         .join('\n')
@@ -39,7 +52,7 @@ export function createEnsureServiceCrontab({
                       retainedCrontab,
                   ]
                 : []),
-            `* * * * * ensure-service ${shellQuote(configPath)}`,
+            everyMinuteCronSchedule + createEnsureServiceCommand(configPath),
         ].join('\n') + '\n'
     );
 }

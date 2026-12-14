@@ -1,9 +1,16 @@
-import {log, shellQuote} from '@augment-vir/common';
+// cspell:word bootout
+
+import {log, shellQuote, wrapInTry} from '@augment-vir/common';
 import {runShellCommand} from '@augment-vir/node';
-import {mkdtemp, rm, writeFile} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {tmpdir, userInfo} from 'node:os';
+import {dirname, join} from 'node:path';
 import {createEnsureServiceCrontab} from './cron.js';
+import {
+    createEnsureServiceLaunchAgentPath,
+    createEnsureServiceLaunchAgentPlist,
+    ensureServiceLaunchAgentLabel,
+} from './launch-agent.js';
 
 /**
  * Add the managed ensure-service command and shell environment to the user's crontab.
@@ -18,6 +25,63 @@ export async function installEnsureServiceCron({
     configPath: string;
     homePath: string;
 }>) {
+    return await updateCrontab((currentCrontab) => {
+        return createEnsureServiceCrontab({
+            configPath,
+            currentCrontab,
+            homePath,
+        });
+    });
+}
+
+/**
+ * Install and load the macOS LaunchAgent from {@link createEnsureServiceLaunchAgentPlist}.
+ *
+ * @category Internal
+ * @returns Whether the LaunchAgent was changed. It is left alone when it already matches and is
+ *   loaded.
+ */
+export async function installEnsureServiceLaunchAgent({
+    configPath,
+    homePath,
+}: Readonly<{
+    configPath: string;
+    homePath: string;
+}>) {
+    const plistPath = createEnsureServiceLaunchAgentPath(homePath);
+    const plist = createEnsureServiceLaunchAgentPlist({
+        configPath,
+        homePath,
+    });
+
+    const domain = `gui/${userInfo().uid}`;
+    const serviceTarget = `${domain}/${ensureServiceLaunchAgentLabel}`;
+
+    if (
+        (await wrapInTry(() => readFile(plistPath, 'utf8'), {
+            fallbackValue: undefined,
+        })) === plist &&
+        !(await runShellCommand(`launchctl print ${serviceTarget}`)).error
+    ) {
+        return false;
+    }
+
+    await mkdir(dirname(plistPath), {
+        recursive: true,
+    });
+    await writeFile(plistPath, plist);
+
+    /** Fails when the agent is not loaded yet, which is fine. */
+    await runShellCommand(`launchctl bootout ${serviceTarget}`);
+    await runShellCommand(`launchctl bootstrap ${domain} ${shellQuote(plistPath)}`, {
+        hookUpToConsole: true,
+        rejectOnError: true,
+    });
+
+    return true;
+}
+
+async function updateCrontab(createNewCrontab: (currentCrontab: string) => string) {
     const crontabOutput = await runShellCommand('crontab -l');
 
     if (crontabOutput.error && !crontabOutput.stderr.includes('no crontab')) {
@@ -26,11 +90,7 @@ export async function installEnsureServiceCron({
     }
 
     const currentCrontab = crontabOutput.error ? '' : crontabOutput.stdout;
-    const newCrontab = createEnsureServiceCrontab({
-        configPath,
-        currentCrontab,
-        homePath,
-    });
+    const newCrontab = createNewCrontab(currentCrontab);
 
     if (newCrontab.trim() === currentCrontab.trim()) {
         return false;
