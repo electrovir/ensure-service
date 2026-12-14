@@ -1,7 +1,7 @@
 // cspell:word prefs
 
 import {wrapInTry} from '@augment-vir/common';
-import {runShellCommand} from '@augment-vir/node';
+import {isOperatingSystem, OperatingSystem, runShellCommand} from '@augment-vir/node';
 import {userInfo} from 'node:os';
 import {checkValidShape, defineShape, nullableShape} from 'object-shape-tester';
 
@@ -49,7 +49,7 @@ export function createTailscaleOperatorCommand({
 export async function findTailscaleOperatorCommand() {
     const {uid, username} = userInfo();
 
-    if (process.platform !== 'linux' || !uid) {
+    if (!isOperatingSystem(OperatingSystem.Linux) || !uid) {
         return undefined;
     }
 

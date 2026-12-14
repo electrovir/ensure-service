@@ -1,4 +1,5 @@
 import {assertWrap, check} from '@augment-vir/assert';
+import {currentOperatingSystem, OperatingSystem} from '@augment-vir/node';
 import {type AtLeastOneDuration, type Duration, type DurationUnit, convertDuration} from 'date-vir';
 import {spawn} from 'node:child_process';
 import {access, mkdir, open, rm, stat} from 'node:fs/promises';
@@ -118,41 +119,40 @@ export async function acquireLock(
 }
 
 /**
- * Create the command that shows a file in the platform's file explorer. macOS and Windows select
- * the file; other platforms open its directory with `xdg-open`.
+ * Create the command that shows a file in the operating system's file explorer. macOS and Windows
+ * select the file; Linux opens its directory with `xdg-open`.
  *
  * @category Internal
  * @example
  *
  * ```ts
- * createRevealFileCommand({filePath: '/a/config.json', platform: 'darwin'}); // ['open', '-R', '/a/config.json']
+ * createRevealFileCommand({filePath: '/a/config.json', operatingSystem: OperatingSystem.Mac}); // ['open', '-R', '/a/config.json']
  * ```
  */
 export function createRevealFileCommand({
     filePath,
-    platform,
+    operatingSystem,
 }: Readonly<{
     filePath: string;
-    platform: NodeJS.Platform;
+    operatingSystem: OperatingSystem;
 }>) {
-    const platformCommands: Partial<Record<NodeJS.Platform, string[]>> = {
-        darwin: [
+    const commands: Record<OperatingSystem, string[]> = {
+        [OperatingSystem.Linux]: [
+            'xdg-open',
+            dirname(filePath),
+        ],
+        [OperatingSystem.Mac]: [
             'open',
             '-R',
             filePath,
         ],
-        win32: [
+        [OperatingSystem.Windows]: [
             'explorer.exe',
             `/select,${filePath}`,
         ],
     };
 
-    return (
-        platformCommands[platform] || [
-            'xdg-open',
-            dirname(filePath),
-        ]
-    );
+    return commands[operatingSystem];
 }
 
 /**
@@ -178,7 +178,7 @@ export async function revealFile(filePath: string) {
         ...args
     ] = createRevealFileCommand({
         filePath,
-        platform: process.platform,
+        operatingSystem: currentOperatingSystem,
     });
 
     /** Arguments are passed without a shell so the path never needs quoting. */

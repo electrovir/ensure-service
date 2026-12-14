@@ -1,4 +1,5 @@
 import {assert} from '@augment-vir/assert';
+import {OperatingSystem} from '@augment-vir/node';
 import {describe, it} from '@augment-vir/test';
 import {calculateRelativeDate, getNowInUtcTimezone, toJsDate} from 'date-vir';
 import {access, mkdtemp, rm, utimes, writeFile} from 'node:fs/promises';
@@ -217,18 +218,16 @@ describe(acquireLock.name, () => {
 });
 
 describe(createRevealFileCommand.name, () => {
-    it('selects the file on macOS and Windows and opens its directory elsewhere', () => {
+    it('selects the file on macOS and Windows and opens its directory on Linux', () => {
         assert.deepEquals(
-            (
-                [
-                    'darwin',
-                    'win32',
-                    'linux',
-                ] as const
-            ).map((platform) => {
+            [
+                OperatingSystem.Mac,
+                OperatingSystem.Windows,
+                OperatingSystem.Linux,
+            ].map((operatingSystem) => {
                 return createRevealFileCommand({
                     filePath: '/home/example/config.json',
-                    platform,
+                    operatingSystem,
                 });
             }),
             [
