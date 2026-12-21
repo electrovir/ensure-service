@@ -183,8 +183,8 @@ export async function fetchTailscaleAccessToken({
 }
 
 /**
- * Create a Tailscale Service, or add HTTPS (`tcp:443`) to an existing one's ports. The existing
- * Service's other fields are kept, since `PUT` replaces every field.
+ * Create a Tailscale Service, or add `port` (as `tcp:<port>`) to an existing one's ports. The
+ * existing Service's other fields are kept, since `PUT` replaces every field.
  *
  * @category Internal
  * @throws Error if Tailscale rejects either request.
@@ -192,10 +192,12 @@ export async function fetchTailscaleAccessToken({
 export async function upsertTailscaleService({
     accessToken,
     client,
+    port,
     tailscaleServiceName,
 }: Readonly<{
     accessToken: string;
     client: Readonly<TailscaleClient>;
+    port: number;
     /** Includes the `svc:` prefix. */
     tailscaleServiceName: string;
 }>) {
@@ -213,7 +215,7 @@ export async function upsertTailscaleService({
         throw new Error(
             `Failed to read Tailscale Service ${tailscaleServiceName} (HTTP ${existing.unexpectedError.status}).`,
         );
-    } else if (existing.Ok?.responseData.ports.includes('tcp:443')) {
+    } else if (existing.Ok?.responseData.ports.includes(`tcp:${port}`)) {
         return;
     }
 
@@ -234,7 +236,7 @@ export async function upsertTailscaleService({
             name: tailscaleServiceName,
             ports: [
                 ...(existing.Ok?.responseData.ports || []),
-                'tcp:443',
+                `tcp:${port}`,
             ],
         },
     });

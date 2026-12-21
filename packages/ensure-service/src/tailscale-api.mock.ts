@@ -11,7 +11,11 @@ import {
     type TailscaleOauthKey,
     type tailscaleServiceShape,
 } from './tailscale-api.js';
-import {type TailscaleCli} from './tailscale-cli.js';
+import {
+    type TailscaleCli,
+    type TailscaleServe,
+    type TailscaleServeParams,
+} from './tailscale-cli.js';
 
 /**
  * Create an in-memory Tailscale API and `tailscale` CLI that only accept a randomly generated OAuth
@@ -32,7 +36,10 @@ export function createMockTailscaleHost() {
         deviceId: string;
         tailscaleServiceName: string;
     }[] = [];
-    const servedServices: Parameters<TailscaleCli['serveService']>[0][] = [];
+    const servedServices: TailscaleServeParams[] = [];
+    const stoppedServices: TailscaleServeParams[] = [];
+    /** Keyed by Tailscale Service name. */
+    const currentServes: Record<string, TailscaleServe[]> = {};
 
     function isAuthorized(authorization: unknown) {
         return issuedAccessTokens.some((accessToken) => {
@@ -149,15 +156,58 @@ export function createMockTailscaleHost() {
         readDeviceId() {
             return Promise.resolve(deviceId);
         },
-        readServiceTarget({tailscaleServiceName}) {
-            return Promise.resolve(
-                servedServices.findLast((servedService) => {
-                    return servedService.tailscaleServiceName === tailscaleServiceName;
-                })?.target,
-            );
+        readServiceServes({tailscaleServiceName}) {
+            return Promise.resolve(currentServes[tailscaleServiceName] || []);
         },
-        serveService(params) {
-            servedServices.push(params);
+        serveService({tailscaleServiceName, ...serve}) {
+            const servesOnOtherPorts = (currentServes[tailscaleServiceName] || []).filter(
+                (currentServe) => {
+                    return currentServe.port !== serve.port;
+                },
+            );
+
+            if (
+                currentServes[tailscaleServiceName]?.some((currentServe) => {
+                    return (
+                        currentServe.port === serve.port &&
+                        currentServe.target.startsWith('tcp://') !==
+                            serve.target.startsWith('tcp://')
+                    );
+                })
+            ) {
+                return Promise.reject(
+                    new Error('Cannot switch a port between HTTPS and TCP forwarding.'),
+                );
+            }
+
+            currentServes[tailscaleServiceName] = [
+                ...servesOnOtherPorts,
+                serve,
+            ];
+            servedServices.push({
+                ...serve,
+                tailscaleServiceName,
+            });
+            return Promise.resolve();
+        },
+        stopServingService({tailscaleServiceName, ...serve}) {
+            if (
+                !currentServes[tailscaleServiceName]?.some((currentServe) => {
+                    return check.deepEquals(currentServe, serve);
+                })
+            ) {
+                return Promise.reject(new Error('Serve config does not exist.'));
+            }
+
+            currentServes[tailscaleServiceName] = currentServes[tailscaleServiceName].filter(
+                (currentServe) => {
+                    return currentServe.port !== serve.port;
+                },
+            );
+            stoppedServices.push({
+                ...serve,
+                tailscaleServiceName,
+            });
             return Promise.resolve();
         },
     };
@@ -169,6 +219,7 @@ export function createMockTailscaleHost() {
         issuedAccessTokens,
         oauthClient,
         servedServices,
+        stoppedServices,
         tailscaleCli,
         tailscaleServices,
     };

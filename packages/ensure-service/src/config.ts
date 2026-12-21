@@ -83,6 +83,15 @@ export const serviceOptionsShape = defineShape({
      * @default the config's top-level `useTailscaleService`
      */
     useTailscaleService: nullableShape(false),
+    /**
+     * Have Tailscale terminate HTTPS with its own certificate, which publishes this service's
+     * tailnet name in public Certificate Transparency logs. When off, Tailscale forwards raw TLS
+     * and this service must serve HTTPS with its own certificate. Overrides the config's top-level
+     * `useTailscaleHttps`.
+     *
+     * @default the config's top-level `useTailscaleHttps`
+     */
+    useTailscaleHttps: nullableShape(false),
 });
 
 /**
@@ -110,6 +119,12 @@ export const configShape = defineShape({
      * @default false
      */
     useTailscaleService: nullableShape(false),
+    /**
+     * Use `useTailscaleHttps` for every service, unless a service sets its own.
+     *
+     * @default false
+     */
+    useTailscaleHttps: nullableShape(false),
 });
 
 /**
@@ -170,6 +185,7 @@ export function resolveServiceOptions({
             servicePort: serviceOptions.servicePort,
             startServiceCwd: process.cwd(),
             useTailscaleService: false,
+            useTailscaleHttps: false,
         },
         serviceOptions,
     );
@@ -177,13 +193,14 @@ export function resolveServiceOptions({
 
 /**
  * Resolve every service in the config with {@link resolveServiceOptions}, applying the config's
- * top-level `useTailscaleService` to services that do not set their own.
+ * top-level `useTailscaleService` and `useTailscaleHttps` to services that do not set their own.
  *
  * @category Internal
  */
 export function resolveConfigServices({
     services,
     useTailscaleService,
+    useTailscaleHttps,
 }: Readonly<EnsureServiceConfig>) {
     return mapObjectValues(services, (serviceName, serviceOptions) => {
         return resolveServiceOptions({
@@ -191,6 +208,7 @@ export function resolveConfigServices({
             serviceOptions: {
                 ...serviceOptions,
                 useTailscaleService: serviceOptions.useTailscaleService ?? useTailscaleService,
+                useTailscaleHttps: serviceOptions.useTailscaleHttps ?? useTailscaleHttps,
             },
         });
     });

@@ -128,7 +128,7 @@ The config lists every service to check under `services`, keyed by service name.
 }
 ```
 
-Set the optional top-level `useTailscaleService` to `true` to run every service as a Tailscale service. Each service can override it by setting its own `useTailscaleService`. See [Tailscale](#tailscale) for the required setup.
+Set the optional top-level `useTailscaleService` to `true` to run every service as a Tailscale service. Each service can override it by setting its own `useTailscaleService`. The optional top-level `useTailscaleHttps` works the same way. See [Tailscale](#tailscale) for the required setup.
 
 Service names must be a single DNS label: lowercase letters, digits, and hyphens, at most 63 characters, not starting or ending with a hyphen.
 
@@ -145,16 +145,22 @@ Each service requires `servicePort`. All other fields are optional: any field om
 | `servicePort`         | Required                                      | Port whose listening processes are stopped before the service is restarted, along with every process from the service's previous start.                  |
 | `startServiceCwd`     | Current working directory                     | Directory in which `serviceStartCommand` runs.                                                                                                           |
 | `useTailscaleService` | Top-level `useTailscaleService`               | Run this service as a Tailscale service. See [Tailscale](#tailscale).                                                                                    |
+| `useTailscaleHttps`   | Top-level `useTailscaleHttps`                 | Have Tailscale serve HTTPS with its own certificate, which makes this service's name public. See [Tailscale](#tailscale).                                |
 
 Timeouts accept objects with one or more units, such as `{seconds: 30}` or `{minutes: 2, seconds: 30}`.
 
 ## Tailscale
 
-Each service with `useTailscaleService` is published as the [Tailscale Service](https://tailscale.com/kb/1552/tailscale-services) `svc:<service name>`, reachable from your tailnet at `https://<service name>.<tailnet name>.ts.net` with a certificate from Tailscale. Once the service passes its health check, ensure-service:
+Each service with `useTailscaleService` is published as the [Tailscale Service](https://tailscale.com/kb/1552/tailscale-services) `svc:<service name>`, reachable from your tailnet at `https://<service name>.<tailnet name>.ts.net`, or at `http://<service name>.<tailnet name>.ts.net` for a plain HTTP service in passthrough mode. Once the service passes its health check, ensure-service:
 
-1. Creates the Tailscale Service, or adds port 443 to an existing one. Its other settings are kept.
-2. Runs `tailscale serve` so this machine forwards the Service's HTTPS traffic to the service's port. If the service's `healthCheckUrl` uses HTTPS, or its port speaks TLS, traffic is forwarded over HTTPS without verifying the service's own certificate, so self-signed certificates work.
+1. Creates the Tailscale Service, or adds the port it needs (443, or 80 for a plain HTTP service in passthrough mode) to an existing one. Its other settings are kept.
+2. Runs `tailscale serve` so this machine forwards that port of the Service to the service's port. If this machine was already forwarding port 80 or 443 of the Service any other way, it turns that off first.
 3. Approves this machine as a host of the Tailscale Service.
+
+A service counts as HTTPS when its `healthCheckUrl` uses HTTPS or its port speaks TLS. Each service is forwarded in one of two modes:
+
+-   **TLS passthrough (default)**: runs `tailscale serve --service=svc:<service name> --tcp=443 tcp://localhost:<servicePort>`. Tailscale forwards the raw TLS traffic and requests no certificate, so the name does not appear in Certificate Transparency logs. The service must serve HTTPS itself, with a certificate for `<service name>.<tailnet name>.ts.net` (or `*.<tailnet name>.ts.net`), and every client device must trust that certificate, such as by installing the private root CA that signed it. A plain HTTP service is forwarded on port 80 instead (`--tcp=80`), so it is reachable at `http://<service name>.<tailnet name>.ts.net`, unencrypted apart from Tailscale's own encryption between devices. Tailscale adds no identity headers and does not strip them, so the service must not trust a `Tailscale-User-Login` or similar header from a client.
+-   **HTTPS (`useTailscaleHttps`)**: runs `tailscale serve --service=svc:<service name> --https=443 <target>`. Tailscale terminates HTTPS with a Let's Encrypt certificate for `<service name>.<tailnet name>.ts.net`. Every such certificate is published in public [Certificate Transparency](https://certificate.transparency.dev) logs, so anyone can see that name. An HTTPS service is forwarded to `https://localhost:<servicePort>`, so this machine must trust the service's certificate and the certificate must cover `localhost`. Otherwise Tailscale rejects it and requests fail. Tailscale strips any `Tailscale-User-*` headers a client sends and sets its own for clients owned by a user (tagged devices get none). Switching a service back to passthrough does not remove a certificate Tailscale already obtained from the logs.
 
 This needs the `tailscale` CLI on this machine and a Tailscale OAuth client so ensure-service can call the Tailscale API:
 

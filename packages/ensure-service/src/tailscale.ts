@@ -1,4 +1,6 @@
+import {check} from '@augment-vir/assert';
 import {
+    awaitedForEach,
     ensureErrorAndPrependMessage,
     log,
     wrapInTry,
@@ -162,10 +164,11 @@ async function isReadableByOthers(filePath: string) {
 }
 
 /**
- * Publish one service as the Tailscale Service `svc:<serviceName>`, served over HTTPS on port 443
- * by this device, unless it does not use Tailscale or was checked recently. A failed check counts
- * as a check, so it is not retried until the next interval. Failures are logged instead of thrown
- * so they do not affect the service itself.
+ * Publish one service as the Tailscale Service `svc:<serviceName>`, forwarded as raw TCP by this
+ * device on port 443 (port 80 for a plain HTTP service), or served over HTTPS by Tailscale with
+ * `useTailscaleHttps`, unless it does not use Tailscale or was checked recently. A failed check
+ * counts as a check, so it is not retried until the next interval. Failures are logged instead of
+ * thrown so they do not affect the service itself.
  *
  * @category Internal
  * @returns Whether the service's Tailscale setup was checked.
@@ -216,30 +219,47 @@ export async function ensureTailscaleService({
         const accessToken = await getAccessToken();
         const tailscaleServiceName = `svc:${serviceName}`;
 
+        const serve = await createServe(service);
+
         await upsertTailscaleService({
             accessToken,
             client,
+            port: serve.port,
             tailscaleServiceName,
         });
-        /** `https+insecure` because a local HTTPS service's certificate is rarely publicly trusted. */
-        const target =
-            service.healthCheckUrl.toLowerCase().startsWith('https:') ||
-            (await isTlsServer({
-                hostname: 'localhost',
-                port: service.servicePort,
-                timeout: service.healthCheckTimeout,
-            }))
-                ? `https+insecure://localhost:${service.servicePort}`
-                : `http://localhost:${service.servicePort}`;
+        const servedServes = await tailscaleCli.readServiceServes({
+            tailscaleServiceName,
+        });
+        /**
+         * `tailscale serve` refuses to switch a port between HTTPS and TCP forwarding, and a port
+         * this service no longer uses would keep forwarding to it.
+         */
+        await awaitedForEach(
+            servedServes.filter((servedServe) => {
+                return (
+                    [
+                        80,
+                        443,
+                    ].includes(servedServe.port) &&
+                    (servedServe.port !== serve.port || servedServe.target !== serve.target)
+                );
+            }),
+            async (staleServe) => {
+                await tailscaleCli.stopServingService({
+                    ...staleServe,
+                    tailscaleServiceName,
+                });
+            },
+        );
 
         if (
-            (await tailscaleCli.readServiceTarget({
-                tailscaleServiceName,
-            })) !== target
+            !servedServes.some((servedServe) => {
+                return check.deepEquals(servedServe, serve);
+            })
         ) {
             await tailscaleCli.serveService({
+                ...serve,
                 tailscaleServiceName,
-                target,
             });
         }
         await approveTailscaleServiceHost({
@@ -261,6 +281,30 @@ export async function ensureTailscaleService({
     }
 
     return true;
+}
+
+async function createServe(service: Readonly<Service>) {
+    const isTlsService =
+        service.healthCheckUrl.toLowerCase().startsWith('https:') ||
+        (await isTlsServer({
+            hostname: 'localhost',
+            port: service.servicePort,
+            timeout: service.healthCheckTimeout,
+        }));
+
+    if (!service.useTailscaleHttps) {
+        return {
+            port: isTlsService ? 443 : 80,
+            target: `tcp://localhost:${service.servicePort}`,
+        };
+    }
+
+    return {
+        port: 443,
+        target: isTlsService
+            ? `https://localhost:${service.servicePort}`
+            : `http://localhost:${service.servicePort}`,
+    };
 }
 
 async function readTailscaleProgress(

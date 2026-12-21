@@ -149,7 +149,10 @@ describe(resolveServiceOptions.name, () => {
 });
 
 describe(resolveConfigServices.name, () => {
-    function resolveUseTailscaleService(useTailscaleService: boolean | undefined) {
+    function resolveTailscaleOption(
+        optionName: 'useTailscaleService' | 'useTailscaleHttps',
+        topLevelValue: boolean | undefined,
+    ) {
         return mapObjectValuesSync(
             resolveConfigServices({
                 services: {
@@ -158,27 +161,49 @@ describe(resolveConfigServices.name, () => {
                     },
                     enabled: {
                         servicePort: 4001,
-                        useTailscaleService: true,
+                        [optionName]: true,
                     },
                     disabled: {
                         servicePort: 4002,
-                        useTailscaleService: false,
+                        [optionName]: false,
                     },
                 },
-                useTailscaleService,
+                [optionName]: topLevelValue,
             }),
-            (serviceName, service) => service.useTailscaleService,
+            (serviceName, service) => service[optionName],
         );
     }
 
-    it('lets each service override the top-level useTailscaleService', () => {
+    it('lets each service override the top-level Tailscale options', () => {
         assert.deepEquals(
+            (
+                [
+                    'useTailscaleService',
+                    'useTailscaleHttps',
+                ] as const
+            ).flatMap((optionName) => {
+                return [
+                    resolveTailscaleOption(optionName, undefined),
+                    resolveTailscaleOption(optionName, true),
+                    resolveTailscaleOption(optionName, false),
+                ];
+            }),
             [
-                resolveUseTailscaleService(undefined),
-                resolveUseTailscaleService(true),
-                resolveUseTailscaleService(false),
-            ],
-            [
+                {
+                    inherit: false,
+                    enabled: true,
+                    disabled: false,
+                },
+                {
+                    inherit: true,
+                    enabled: true,
+                    disabled: false,
+                },
+                {
+                    inherit: false,
+                    enabled: true,
+                    disabled: false,
+                },
                 {
                     inherit: false,
                     enabled: true,

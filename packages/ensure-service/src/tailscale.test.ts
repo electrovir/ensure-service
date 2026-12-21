@@ -174,6 +174,7 @@ describe(ensureTailscaleService.name, () => {
                         serviceOptions: {
                             healthCheckUrl,
                             servicePort: 4000,
+                            useTailscaleHttps: true,
                             useTailscaleService: true,
                         },
                     }),
@@ -189,13 +190,67 @@ describe(ensureTailscaleService.name, () => {
                 mockTailscaleHost.servedServices.map((servedService) => servedService.target),
                 [
                     'http://localhost:4000',
-                    'https+insecure://localhost:4000',
+                    'https://localhost:4000',
                 ],
             );
         });
     });
 
-    it('publishes a service over HTTPS and approves this device as its host', async () => {
+    it('stops the old forwarding before switching useTailscaleHttps', async () => {
+        await withTemporaryDirectory(async (directoryPath) => {
+            const {mockTailscaleHost, params} = await setupTailscale({
+                directoryPath,
+            });
+            async function checkApi(useTailscaleHttps: boolean) {
+                await rm(params.progressFilePath, {
+                    force: true,
+                });
+                assert.isTrue(
+                    await ensureTailscaleService({
+                        ...params,
+                        service: resolveServiceOptions({
+                            serviceName: 'api',
+                            serviceOptions: {
+                                healthCheckUrl: 'https://localhost:4000/health',
+                                servicePort: 4000,
+                                useTailscaleHttps,
+                                useTailscaleService: true,
+                            },
+                        }),
+                        serviceName: 'api',
+                    }),
+                );
+            }
+
+            await checkApi(true);
+            await checkApi(false);
+            await checkApi(true);
+
+            assert.deepEquals(
+                {
+                    servedTargets: mockTailscaleHost.servedServices.map((servedService) => {
+                        return servedService.target;
+                    }),
+                    stoppedTargets: mockTailscaleHost.stoppedServices.map((stoppedService) => {
+                        return stoppedService.target;
+                    }),
+                },
+                {
+                    servedTargets: [
+                        'https://localhost:4000',
+                        'tcp://localhost:4000',
+                        'https://localhost:4000',
+                    ],
+                    stoppedTargets: [
+                        'https://localhost:4000',
+                        'tcp://localhost:4000',
+                    ],
+                },
+            );
+        });
+    });
+
+    it('publishes an HTTPS service with TLS passthrough and approves this device as its host', async () => {
         await withTemporaryDirectory(async (directoryPath) => {
             const {mockTailscaleHost, params} = await setupTailscale({
                 directoryPath,
@@ -203,7 +258,14 @@ describe(ensureTailscaleService.name, () => {
 
             await ensureTailscaleService({
                 ...params,
-                service: createServices().api,
+                service: resolveServiceOptions({
+                    serviceName: 'api',
+                    serviceOptions: {
+                        healthCheckUrl: 'https://localhost:4000/health',
+                        servicePort: 4000,
+                        useTailscaleService: true,
+                    },
+                }),
                 serviceName: 'api',
             });
 
@@ -225,8 +287,9 @@ describe(ensureTailscaleService.name, () => {
                     ],
                     servedServices: [
                         {
+                            port: 443,
                             tailscaleServiceName: 'svc:api',
-                            target: 'http://localhost:4000',
+                            target: 'tcp://localhost:4000',
                         },
                     ],
                 },
@@ -234,7 +297,70 @@ describe(ensureTailscaleService.name, () => {
         });
     });
 
-    it("keeps an existing Service's settings and serves an HTTPS service without verifying its certificate", async () => {
+    it('forwards a plain HTTP service on port 80 in passthrough mode and switches ports when it gains TLS', async () => {
+        await withTemporaryDirectory(async (directoryPath) => {
+            const {mockTailscaleHost, params} = await setupTailscale({
+                directoryPath,
+            });
+            async function checkApi(healthCheckUrl: string) {
+                await rm(params.progressFilePath, {
+                    force: true,
+                });
+                assert.isTrue(
+                    await ensureTailscaleService({
+                        ...params,
+                        service: resolveServiceOptions({
+                            serviceName: 'api',
+                            serviceOptions: {
+                                healthCheckUrl,
+                                servicePort: 4000,
+                                useTailscaleService: true,
+                            },
+                        }),
+                        serviceName: 'api',
+                    }),
+                );
+            }
+
+            await checkApi('http://localhost:4000/health');
+            await checkApi('https://localhost:4000/health');
+
+            assert.deepEquals(
+                {
+                    ports: mockTailscaleHost.tailscaleServices['svc:api']?.ports,
+                    servedServices: mockTailscaleHost.servedServices,
+                    stoppedServices: mockTailscaleHost.stoppedServices,
+                },
+                {
+                    ports: [
+                        'tcp:80',
+                        'tcp:443',
+                    ],
+                    servedServices: [
+                        {
+                            port: 80,
+                            tailscaleServiceName: 'svc:api',
+                            target: 'tcp://localhost:4000',
+                        },
+                        {
+                            port: 443,
+                            tailscaleServiceName: 'svc:api',
+                            target: 'tcp://localhost:4000',
+                        },
+                    ],
+                    stoppedServices: [
+                        {
+                            port: 80,
+                            tailscaleServiceName: 'svc:api',
+                            target: 'tcp://localhost:4000',
+                        },
+                    ],
+                },
+            );
+        });
+    });
+
+    it("keeps an existing Service's settings and serves an HTTPS service over HTTPS", async () => {
         await withTemporaryDirectory(async (directoryPath) => {
             const {mockTailscaleHost, params} = await setupTailscale({
                 directoryPath,
@@ -259,6 +385,7 @@ describe(ensureTailscaleService.name, () => {
                     serviceOptions: {
                         healthCheckUrl: 'https://localhost:4000/health',
                         servicePort: 4000,
+                        useTailscaleHttps: true,
                         useTailscaleService: true,
                     },
                 }),
@@ -273,8 +400,9 @@ describe(ensureTailscaleService.name, () => {
                 {
                     servedServices: [
                         {
+                            port: 443,
                             tailscaleServiceName: 'svc:api',
-                            target: 'https+insecure://localhost:4000',
+                            target: 'https://localhost:4000',
                         },
                     ],
                     tailscaleService: {

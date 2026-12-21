@@ -14,25 +14,44 @@ export type TailscaleCli = {
     /** Read this device's stable node ID. */
     readDeviceId(): Promise<string>;
     /**
-     * Read the local target that port 443 of a Tailscale Service forwards to.
-     *
-     * @returns `undefined` when this device does not serve that port of the Tailscale Service.
+     * Read every port this device serves for a Tailscale Service, in the form
+     * {@link TailscaleCli.serveService} takes.
      */
-    readServiceTarget(
+    readServiceServes(
         params: Readonly<{
             /** Includes the `svc:` prefix. */
             tailscaleServiceName: string;
         }>,
-    ): Promise<string | undefined>;
-    /** Serve HTTPS on port 443 of a Tailscale Service, forwarding to a local target. */
-    serveService(
-        params: Readonly<{
-            /** Includes the `svc:` prefix. */
-            tailscaleServiceName: string;
-            /** Such as `http://localhost:3000` or `https+insecure://localhost:3000`. */
-            target: string;
-        }>,
-    ): Promise<void>;
+    ): Promise<TailscaleServe[]>;
+    /**
+     * Serve a port of a Tailscale Service, forwarding to a local target. A `tcp://` target forwards
+     * raw TCP. Any other target gets HTTPS terminated by Tailscale. Fails if the port already
+     * forwards in the other way.
+     */
+    serveService(params: Readonly<TailscaleServeParams>): Promise<void>;
+    /** Stop serving a port of a Tailscale Service, which currently forwards to `target`. */
+    stopServingService(params: Readonly<TailscaleServeParams>): Promise<void>;
+};
+
+/**
+ * One port of a Tailscale Service and the local target it forwards to.
+ *
+ * @category Internal
+ */
+export type TailscaleServe = {
+    port: number;
+    /** Such as `http://localhost:3000`, `https://localhost:3000`, or `tcp://localhost:3000`. */
+    target: string;
+};
+
+/**
+ * Parameters for {@link TailscaleCli.serveService} and {@link TailscaleCli.stopServingService}.
+ *
+ * @category Internal
+ */
+export type TailscaleServeParams = TailscaleServe & {
+    /** Includes the `svc:` prefix. */
+    tailscaleServiceName: string;
 };
 
 const tailscaleStatusShape = defineShape({
@@ -47,6 +66,16 @@ const tailscaleServeStatusShape = defineShape({
         recordShape({
             keys: '',
             values: {
+                /** Keyed by port. */
+                TCP: optionalShape(
+                    recordShape({
+                        keys: '',
+                        values: {
+                            /** `<host>:<port>` of a raw TCP forward. */
+                            TCPForward: optionalShape(''),
+                        },
+                    }),
+                ),
                 /** Keyed by `<host name>:<port>`. */
                 Web: optionalShape(
                     recordShape({
@@ -77,6 +106,10 @@ async function findTailscaleCliPath() {
     } catch {
         return 'tailscale';
     }
+}
+
+function createPortFlag({port, target}: Readonly<TailscaleServe>) {
+    return `${target.startsWith('tcp://') ? '--tcp' : '--https'}=${port}`;
 }
 
 /**
@@ -121,7 +154,7 @@ export function createTailscaleCli(): TailscaleCli {
 
             return status.Self.ID;
         },
-        async readServiceTarget({tailscaleServiceName}) {
+        async readServiceServes({tailscaleServiceName}) {
             const serveStatus: unknown = JSON.parse(
                 (
                     await runTailscale([
@@ -133,18 +166,47 @@ export function createTailscaleCli(): TailscaleCli {
             );
             assertValidShape(serveStatus, tailscaleServeStatusShape);
 
-            return getObjectTypedEntries(
-                serveStatus.Services?.[tailscaleServiceName]?.Web || {},
-            ).find(([hostPort]) => hostPort.endsWith(':443'))?.[1].Handlers['/']?.Proxy;
+            const serviceStatus = serveStatus.Services?.[tailscaleServiceName];
+
+            return getObjectTypedEntries(serviceStatus?.TCP || {}).flatMap(
+                ([
+                    port,
+                    tcpHandler,
+                ]): TailscaleServe[] => {
+                    const target = tcpHandler.TCPForward
+                        ? `tcp://${tcpHandler.TCPForward}`
+                        : getObjectTypedEntries(serviceStatus?.Web || {}).find(([hostPort]) => {
+                              return hostPort.endsWith(`:${port}`);
+                          })?.[1].Handlers['/']?.Proxy;
+
+                    return target
+                        ? [
+                              {
+                                  port: Number(port),
+                                  target,
+                              },
+                          ]
+                        : [];
+                },
+            );
         },
-        async serveService({tailscaleServiceName, target}) {
+        async serveService({tailscaleServiceName, ...serve}) {
             await runTailscale([
                 'serve',
                 '--bg',
                 '--yes',
                 `--service=${tailscaleServiceName}`,
-                '--https=443',
-                target,
+                createPortFlag(serve),
+                serve.target,
+            ]);
+        },
+        async stopServingService({tailscaleServiceName, ...serve}) {
+            await runTailscale([
+                'serve',
+                '--yes',
+                `--service=${tailscaleServiceName}`,
+                createPortFlag(serve),
+                'off',
             ]);
         },
     };
