@@ -1,5 +1,5 @@
-<!DOCTYPE html><html class="default" lang="en" data-base="./"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>ensure-service - v0.6.0</title><meta name="description" content="Documentation for ensure-service"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="assets/style.css?cache=1797262754696"/><link rel="stylesheet" href="assets/highlight.css?cache=1797262754696"/><script defer src="assets/main.js?cache=1797262754696"></script><script async src="assets/icons.js?cache=1797262754696" id="tsd-icons-script"></script><script async src="assets/search.js?cache=1797262754696" id="tsd-search-script"></script><script async src="assets/navigation.js?cache=1797262754696" id="tsd-nav-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
-<div class="tsd-toolbar-contents container"><a href="index.html" class="title">ensure-service - v0.6.0</a>
+<!DOCTYPE html><html class="default" lang="en" data-base="./"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>ensure-service - v0.7.0</title><meta name="description" content="Documentation for ensure-service"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="assets/style.css?cache=1797888081292"/><link rel="stylesheet" href="assets/highlight.css?cache=1797888081292"/><script defer src="assets/main.js?cache=1797888081292"></script><script async src="assets/icons.js?cache=1797888081292" id="tsd-icons-script"></script><script async src="assets/search.js?cache=1797888081292" id="tsd-search-script"></script><script async src="assets/navigation.js?cache=1797888081292" id="tsd-nav-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="index.html" class="title">ensure-service - v0.7.0</a>
 <div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
 <ul role="listbox" id="tsd-search-results"></ul>
 <div id="tsd-search-status" aria-live="polite" aria-atomic="true">
@@ -7,7 +7,7 @@
 <div class="container container-main">
 <div class="col-content">
 <div class="tsd-page-title">
-<h1>ensure-service - v0.6.0</h1></div>
+<h1>ensure-service - v0.7.0</h1></div>
 <div class="tsd-panel tsd-typography"><h1 id="ensure-service" class="tsd-anchor-link">ensure-service<a href="#ensure-service" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h1>
 <p>Restarts a configured service when its local HTTP health check fails. Most effective when run once per minute, which <code>ensure-service init</code> sets up.</p>
 <h2 id="install" class="tsd-anchor-link">Install<a href="#install" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
@@ -135,7 +135,7 @@
 <pre><code class="json"><span class="hl-1">{</span><br/><span class="hl-1">    </span><span class="hl-7">&quot;services&quot;</span><span class="hl-1">: {</span><br/><span class="hl-1">        </span><span class="hl-7">&quot;api&quot;</span><span class="hl-1">: {</span><br/><span class="hl-1">            </span><span class="hl-7">&quot;servicePort&quot;</span><span class="hl-1">: </span><span class="hl-8">3000</span><span class="hl-1">,</span><br/><span class="hl-1">            </span><span class="hl-7">&quot;startServiceCwd&quot;</span><span class="hl-1">: </span><span class="hl-2">&quot;/home/me/repos/api&quot;</span><br/><span class="hl-1">        },</span><br/><span class="hl-1">        </span><span class="hl-7">&quot;web-app&quot;</span><span class="hl-1">: {</span><br/><span class="hl-1">            </span><span class="hl-7">&quot;servicePort&quot;</span><span class="hl-1">: </span><span class="hl-8">8080</span><span class="hl-1">,</span><br/><span class="hl-1">            </span><span class="hl-7">&quot;serviceStartCommand&quot;</span><span class="hl-1">: </span><span class="hl-2">&quot;npm run serve&quot;</span><span class="hl-1">,</span><br/><span class="hl-1">            </span><span class="hl-7">&quot;startServiceCwd&quot;</span><span class="hl-1">: </span><span class="hl-2">&quot;/home/me/repos/web-app&quot;</span><br/><span class="hl-1">        }</span><br/><span class="hl-1">    }</span><br/><span class="hl-1">}</span>
 </code><button type="button">Copy</button></pre>
 
-<p>Set the optional top-level <code>useTailscaleService</code> to <code>true</code> to run every service as a Tailscale service. Each service can override it by setting its own <code>useTailscaleService</code>. See <a href="#tailscale">Tailscale</a> for the required setup.</p>
+<p>Set the optional top-level <code>useTailscaleService</code> to <code>true</code> to run every service as a Tailscale service. Each service can override it by setting its own <code>useTailscaleService</code>. The optional top-level <code>useTailscaleHttps</code> works the same way. See <a href="#tailscale">Tailscale</a> for the required setup.</p>
 <p>Service names must be a single DNS label: lowercase letters, digits, and hyphens, at most 63 characters, not starting or ending with a hyphen.</p>
 <p>Each service requires <code>servicePort</code>. All other fields are optional: any field omitted, set to <code>undefined</code>, or set to <code>null</code> will fallback to its default noted below. Two services may not share a <code>servicePort</code>, <code>lockFilePath</code>, or <code>logDirPath</code>.</p>
 <table>
@@ -192,16 +192,26 @@
 <td>Top-level <code>useTailscaleService</code></td>
 <td>Run this service as a Tailscale service. See <a href="#tailscale">Tailscale</a>.</td>
 </tr>
+<tr>
+<td><code>useTailscaleHttps</code></td>
+<td>Top-level <code>useTailscaleHttps</code></td>
+<td>Have Tailscale serve HTTPS with its own certificate, which makes this service's name public. See <a href="#tailscale">Tailscale</a>.</td>
+</tr>
 </tbody>
 </table>
 <p>Timeouts accept objects with one or more units, such as <code>{seconds: 30}</code> or <code>{minutes: 2, seconds: 30}</code>.</p>
 <h2 id="tailscale" class="tsd-anchor-link">Tailscale<a href="#tailscale" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<p>Each service with <code>useTailscaleService</code> is published as the <a href="https://tailscale.com/kb/1552/tailscale-services">Tailscale Service</a> <code>svc:&lt;service name&gt;</code>, reachable from your tailnet at <code>https://&lt;service name&gt;.&lt;tailnet name&gt;.ts.net</code> with a certificate from Tailscale. Once the service passes its health check, ensure-service:</p>
+<p>Each service with <code>useTailscaleService</code> is published as the <a href="https://tailscale.com/kb/1552/tailscale-services">Tailscale Service</a> <code>svc:&lt;service name&gt;</code>, reachable from your tailnet at <code>https://&lt;service name&gt;.&lt;tailnet name&gt;.ts.net</code>, or at <code>http://&lt;service name&gt;.&lt;tailnet name&gt;.ts.net</code> for a plain HTTP service in passthrough mode. Once the service passes its health check, ensure-service:</p>
 <ol>
-<li>Creates the Tailscale Service, or adds port 443 to an existing one. Its other settings are kept.</li>
-<li>Runs <code>tailscale serve</code> so this machine forwards the Service's HTTPS traffic to the service's port. If the service's <code>healthCheckUrl</code> uses HTTPS, or its port speaks TLS, traffic is forwarded over HTTPS without verifying the service's own certificate, so self-signed certificates work.</li>
+<li>Creates the Tailscale Service, or adds the port it needs (443, or 80 for a plain HTTP service in passthrough mode) to an existing one. Its other settings are kept.</li>
+<li>Runs <code>tailscale serve</code> so this machine forwards that port of the Service to the service's port. If this machine was already forwarding port 80 or 443 of the Service any other way, it turns that off first.</li>
 <li>Approves this machine as a host of the Tailscale Service.</li>
 </ol>
+<p>A service counts as HTTPS when its <code>healthCheckUrl</code> uses HTTPS or its port speaks TLS. Each service is forwarded in one of two modes:</p>
+<ul>
+<li><strong>TLS passthrough (default)</strong>: runs <code>tailscale serve --service=svc:&lt;service name&gt; --tcp=443 tcp://localhost:&lt;servicePort&gt;</code>. Tailscale forwards the raw TLS traffic and requests no certificate, so the name does not appear in Certificate Transparency logs. The service must serve HTTPS itself, with a certificate for <code>&lt;service name&gt;.&lt;tailnet name&gt;.ts.net</code> (or <code>*.&lt;tailnet name&gt;.ts.net</code>), and every client device must trust that certificate, such as by installing the private root CA that signed it. A plain HTTP service is forwarded on port 80 instead (<code>--tcp=80</code>), so it is reachable at <code>http://&lt;service name&gt;.&lt;tailnet name&gt;.ts.net</code>, unencrypted apart from Tailscale's own encryption between devices. Tailscale adds no identity headers and does not strip them, so the service must not trust a <code>Tailscale-User-Login</code> or similar header from a client.</li>
+<li><strong>HTTPS (<code>useTailscaleHttps</code>)</strong>: runs <code>tailscale serve --service=svc:&lt;service name&gt; --https=443 &lt;target&gt;</code>. Tailscale terminates HTTPS with a Let's Encrypt certificate for <code>&lt;service name&gt;.&lt;tailnet name&gt;.ts.net</code>. Every such certificate is published in public <a href="https://certificate.transparency.dev">Certificate Transparency</a> logs, so anyone can see that name. An HTTPS service is forwarded to <code>https://localhost:&lt;servicePort&gt;</code>, so this machine must trust the service's certificate and the certificate must cover <code>localhost</code>. Otherwise Tailscale rejects it and requests fail. Tailscale strips any <code>Tailscale-User-*</code> headers a client sends and sets its own for clients owned by a user (tagged devices get none). Switching a service back to passthrough does not remove a certificate Tailscale already obtained from the logs.</li>
+</ul>
 <p>This needs the <code>tailscale</code> CLI on this machine and a Tailscale OAuth client so ensure-service can call the Tailscale API:</p>
 <ol>
 <li>Open the <a href="https://console.tailscale.com/admin/settings/trust-credentials">Trust credentials</a> page of the Tailscale admin console and create an OAuth client. Only Owners, Admins, Network admins, and IT admins can create one.</li>
@@ -244,7 +254,7 @@
 <li><a href="#config"><span>Config</span></a></li>
 <li><a href="#tailscale"><span>Tailscale</span></a></li></ul></div></details></div>
 <div class="site-menu">
-<nav class="tsd-navigation"><a href="modules.html">ensure-service - v0.6.0</a>
+<nav class="tsd-navigation"><a href="modules.html">ensure-service - v0.7.0</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">
 <li>Loading...</li></ul></nav></div></div></div><footer>
 <p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
