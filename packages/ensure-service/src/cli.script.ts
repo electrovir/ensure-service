@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 
-import {getObjectTypedKeys, log} from '@augment-vir/common';
+/** The `ensure-service` CLI. Runs the {@link CliCommand} given as the first argument. */
+
+import {assert} from '@augment-vir/assert';
+import {getObjectTypedKeys, getObjectTypedValues, log} from '@augment-vir/common';
 import {parseArgs} from 'cli-vir';
 import {loadConfig} from 'config-vir';
 import {resolve} from 'node:path';
+import {CliCommand} from './cli-command.js';
 import {configShape, defaultConfigPath} from './config.js';
 import {ensureServices} from './ensure.js';
 import {revealFile} from './file.js';
@@ -12,51 +16,14 @@ import {runList} from './list.js';
 import {runRestart} from './restart.js';
 import {installEnsureService} from './setup.js';
 
-const {configPath, serviceNames, ...initArgValues} = parseArgs(
-    process.argv,
-    {
-        configPath: {
-            position: 0,
-            required: true,
-            description: `
-                Path to a JSON, YAML, TOML, JavaScript, or TypeScript file containing the service check configuration.
-                Pass 'list' instead to list every service in the default config file, with the running processes of services started by ensure-service and the health of the rest.
-                Pass 'config' instead to show the default config file in your file explorer.
-                Pass 'init' instead to add the current directory as a service in the default config file and run that config once per minute.
-                Pass 'install' instead to only run the default config file once per minute.
-                Pass 'restart' instead to restart services from the default config file.
-            `,
-        },
-        serviceNames: {
-            position: {
-                rest: true,
-            },
-            description: `
-                With 'restart', the names of the services to restart. When omitted, asks which service to restart.
-            `,
-        },
-        ...initArgs,
-    },
-    {
-        binName: 'ensure-service',
-        importMeta: import.meta,
-        packageJsonPath: resolve(import.meta.dirname, '..', 'package.json'),
-    },
-);
-
-if (configPath === 'list') {
-    await runList();
-} else if (configPath === 'config') {
-    await revealFile(defaultConfigPath);
-} else if (configPath === 'init') {
-    await runInit(createInitParams(initArgValues));
-} else if (configPath === 'install') {
-    log.success((await installEnsureService()).join('\n'));
-} else if (configPath === 'restart') {
-    await runRestart(serviceNames);
-} else {
-    await ensureConfigServices(resolve(configPath));
-}
+const commandDescriptions: Record<CliCommand, string> = {
+    [CliCommand.Ensure]: `'${CliCommand.Ensure} <config-path>' checks every service in a JSON, YAML, TOML, JavaScript, or TypeScript config file once and restarts the unhealthy ones.`,
+    [CliCommand.Init]: `'${CliCommand.Init}' adds the current directory as a service in the default config file and runs that config once per minute.`,
+    [CliCommand.Install]: `'${CliCommand.Install}' only runs the default config file once per minute.`,
+    [CliCommand.List]: `'${CliCommand.List}' lists every service in the default config file, with the running processes of services started by ensure-service and the health of the rest.`,
+    [CliCommand.Restart]: `'${CliCommand.Restart} [service-names...]' restarts services from the default config file.`,
+    [CliCommand.Config]: `'${CliCommand.Config}' shows the default config file in your file explorer.`,
+};
 
 async function ensureConfigServices(resolvedConfigPath: string) {
     const config = await loadConfig({
@@ -75,4 +42,67 @@ async function ensureConfigServices(resolvedConfigPath: string) {
             `Failed to ensure services: ${failedServiceNames.join(', ')}.`,
         );
     }
+}
+
+try {
+    const {command, commandArgs, ...initArgValues} = parseArgs(
+        process.argv,
+        {
+            command: {
+                position: 0,
+                required: true,
+                type: CliCommand,
+                description: [
+                    'The command to run:',
+                    ...getObjectTypedValues(commandDescriptions),
+                ].join('\n'),
+            },
+            commandArgs: {
+                position: {
+                    rest: true,
+                },
+                description: `
+                    With 'ensure', the path to the config file.
+                    With 'restart', the names of the services to restart. When omitted, asks which service to restart.
+                `,
+            },
+            ...initArgs,
+        },
+        {
+            binName: 'ensure-service',
+            importMeta: import.meta,
+            packageJsonPath: resolve(import.meta.dirname, '..', 'package.json'),
+        },
+    );
+
+    const commandHandlers: Record<CliCommand, () => Promise<void>> = {
+        async [CliCommand.Ensure]() {
+            assert.isLengthExactly(
+                commandArgs,
+                1,
+                `'${CliCommand.Ensure}' requires exactly one config file path`,
+            );
+            await ensureConfigServices(resolve(commandArgs[0]));
+        },
+        async [CliCommand.Init]() {
+            await runInit(createInitParams(initArgValues));
+        },
+        async [CliCommand.Install]() {
+            log.success((await installEnsureService()).join('\n'));
+        },
+        [CliCommand.List]: runList,
+        async [CliCommand.Restart]() {
+            await runRestart(commandArgs);
+        },
+        async [CliCommand.Config]() {
+            await revealFile(defaultConfigPath);
+        },
+    };
+
+    await commandHandlers[command]();
+
+    process.exit(0);
+} catch (error) {
+    log.error(error);
+    process.exit(1);
 }

@@ -105,11 +105,17 @@ describe('cli.script.ts', () => {
 
         try {
             assert.deepEquals(
-                selectFrom(await runEnsureServiceCli(configPath), {
-                    error: true,
-                    exitCode: true,
-                    exitSignal: true,
-                }),
+                selectFrom(
+                    await runEnsureServiceCli([
+                        'ensure',
+                        configPath,
+                    ]),
+                    {
+                        error: true,
+                        exitCode: true,
+                        exitSignal: true,
+                    },
+                ),
                 {
                     error: undefined,
                     exitCode: 0,
@@ -141,7 +147,14 @@ describe('cli.script.ts', () => {
         );
 
         try {
-            assert.isDefined((await runEnsureServiceCli(configPath)).error);
+            assert.isDefined(
+                (
+                    await runEnsureServiceCli([
+                        'ensure',
+                        configPath,
+                    ])
+                ).error,
+            );
         } finally {
             await rm(temporaryDirectory, {
                 force: true,
@@ -168,7 +181,10 @@ describe('cli.script.ts', () => {
         );
 
         try {
-            const {error, stderr} = await runEnsureServiceCli(configPath);
+            const {error, stderr} = await runEnsureServiceCli([
+                'ensure',
+                configPath,
+            ]);
 
             assert.isDefined(error);
             assert.isTrue(stderr.includes('Failed to ensure services: test-service.'));
@@ -178,6 +194,20 @@ describe('cli.script.ts', () => {
                 recursive: true,
             });
         }
+    });
+
+    it('rejects a config path without a command', async () => {
+        const {error, stderr} = await runEnsureServiceCli('ensure-service.config.json');
+
+        assert.isDefined(error);
+        assert.isTrue(stderr.includes('Invalid command argument'));
+    });
+
+    it('rejects ensuring without a config path', async () => {
+        const {error, stderr} = await runEnsureServiceCli('ensure');
+
+        assert.isDefined(error);
+        assert.isTrue(stderr.includes("'ensure' requires exactly one config file path"));
     });
 
     it('restarts the named services from the default config', async () => {

@@ -9,7 +9,7 @@ describe(createEnsureServiceCrontab.name, () => {
         'BASH_ENV=$HOME/.bashrc',
     ];
     const bashCronLine =
-        "* * * * * ensure-service '/home/example/.config/ensure-service/config.json'";
+        "* * * * * ensure-service ensure '/home/example/.config/ensure-service/config.json'";
 
     it('moves an existing managed entry after existing entries', () => {
         assert.deepEquals(

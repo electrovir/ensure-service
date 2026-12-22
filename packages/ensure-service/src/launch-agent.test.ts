@@ -41,7 +41,7 @@ describe(createEnsureServiceLaunchAgentPlist.name, () => {
                     ProgramArguments: [
                         '/bin/bash',
                         '-c',
-                        "ensure-service '/Users/example/a & <b>'\\''s/config.json'",
+                        "ensure-service ensure '/Users/example/a & <b>'\\''s/config.json'",
                     ],
                     StartInterval: 60,
                 });

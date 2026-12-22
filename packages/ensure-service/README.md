@@ -28,8 +28,8 @@ This installs `ensure-service` globally, unless it's already installed globally,
 
 1. Adds a service for the current directory to `~/.config/ensure-service/config.json`, creating the file if needed. Run it again from another directory to add another service.
 2. Removes non-interactive Bash guards from `~/.bashrc` when present.
-3. On macOS, installs and loads a LaunchAgent at `~/Library/LaunchAgents/com.electrovir.ensure-service.plist` that runs `ensure-service ~/.config/ensure-service/config.json` once per minute in bash with `~/.bashrc` loaded. It does not touch your crontab. A LaunchAgent runs in your login session, so services it starts can read your login keychain. Processes started from cron cannot, which logs out tools that keep credentials there, such as Claude Code.
-4. Elsewhere, adds the following to the top of your crontab, so every cron job runs in bash with `~/.bashrc` loaded, and adds a once-per-minute cron command that runs `ensure-service ~/.config/ensure-service/config.json` to the end of your crontab:
+3. On macOS, installs and loads a LaunchAgent at `~/Library/LaunchAgents/com.electrovir.ensure-service.plist` that runs `ensure-service ensure ~/.config/ensure-service/config.json` once per minute in bash with `~/.bashrc` loaded. It does not touch your crontab. A LaunchAgent runs in your login session, so services it starts can read your login keychain. Processes started from cron cannot, which logs out tools that keep credentials there, such as Claude Code.
+4. Elsewhere, adds the following to the top of your crontab, so every cron job runs in bash with `~/.bashrc` loaded, and adds a once-per-minute cron command that runs `ensure-service ensure ~/.config/ensure-service/config.json` to the end of your crontab:
     ```
     SHELL=/bin/bash
     HOME=<your home directory>
@@ -61,8 +61,8 @@ Init asks for each service's name, suggesting one based on its directory (lowerc
 
 This package is primarily intended to be used via CLI:
 
--   global install: `ensure-service my-config.json`
--   repo install: `npx ensure-service my-config.json`
+-   global install: `ensure-service ensure my-config.json`
+-   repo install: `npx ensure-service ensure my-config.json`
 
 Any file format supported by [`config-vir`](https://www.npmjs.com/package/config-vir) may be used for the config file.
 

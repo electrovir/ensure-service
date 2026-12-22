@@ -1,4 +1,5 @@
 import {shellQuote} from '@augment-vir/common';
+import {CliCommand} from './cli-command.js';
 
 const everyMinuteCronSchedule = '* * * * * ';
 const ensureServiceCommandPrefix = 'ensure-service ';
@@ -9,7 +10,7 @@ const ensureServiceCommandPrefix = 'ensure-service ';
  * @category Internal
  */
 export function createEnsureServiceCommand(configPath: string) {
-    return ensureServiceCommandPrefix + shellQuote(configPath);
+    return `${ensureServiceCommandPrefix}${CliCommand.Ensure} ${shellQuote(configPath)}`;
 }
 
 /**

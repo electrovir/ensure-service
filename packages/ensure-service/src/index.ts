@@ -1,4 +1,5 @@
 export * from './bashrc.js';
+export * from './cli-command.js';
 export * from './config.js';
 export * from './create-config.js';
 export * from './cron.js';
