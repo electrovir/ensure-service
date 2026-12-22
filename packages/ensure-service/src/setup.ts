@@ -6,7 +6,9 @@ import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {homedir, tmpdir, userInfo} from 'node:os';
 import {dirname, join} from 'node:path';
 import {removeNonInteractiveBashGuard} from './bashrc.js';
+import {CliCommand} from './cli-command.js';
 import {defaultConfigPath, loadDefaultConfigServices} from './config.js';
+import {ensureConfigFile} from './create-config.js';
 import {createEnsureServiceCrontab} from './cron.js';
 import {
     createEnsureServiceLaunchAgentPath,
@@ -22,16 +24,18 @@ import {
 
 /**
  * Run the default config file once per minute, through a LaunchAgent on macOS and a cron elsewhere.
- * Also removes non-interactive Bash guards from `~/.bashrc`. When a configured service uses
- * Tailscale Services, it creates the Tailscale key file and reports the Tailscale setup steps left.
- * The schedule runs the globally installed `ensure-service`, which this does not install.
+ * Creates the config file with no services if it is missing. Also removes non-interactive Bash
+ * guards from `~/.bashrc`. When a configured service uses Tailscale Services, it creates the
+ * Tailscale key file and reports the Tailscale setup steps left. The schedule runs the globally
+ * installed `ensure-service`, which this does not install.
  *
  * @category Main
  * @returns Messages describing what changed and any setup steps left.
- * @throws Error if the default config file is missing or invalid, or the crontab cannot be read.
+ * @throws Error if the default config file is invalid, or the crontab cannot be read.
  */
 export async function installEnsureService() {
     const homePath = homedir();
+    const didCreateConfig = await ensureConfigFile(defaultConfigPath);
     const isTailscaleUsed = getObjectTypedValues(await loadDefaultConfigServices()).some(
         (service) => service.useTailscaleService,
     );
@@ -50,6 +54,11 @@ export async function installEnsureService() {
     });
 
     return [
+        ...(didCreateConfig
+            ? [
+                  `Created ${defaultConfigPath} with no services. Run 'ensure-service ${CliCommand.Init}' in a service's directory to add it.`,
+              ]
+            : []),
         ...tailscaleSetupMessages,
         didChangeSchedule
             ? 'Configured ensure-service to run once per minute.'

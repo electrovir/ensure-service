@@ -3,7 +3,7 @@ import {ensureArray, logColors, selectFrom, shellQuote} from '@augment-vir/commo
 import {runShellCommand} from '@augment-vir/node';
 import {describe, it} from '@augment-vir/test';
 import {once} from 'node:events';
-import {access, mkdir, mkdtemp, readdir, rm, writeFile} from 'node:fs/promises';
+import {access, mkdir, mkdtemp, readdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {createServer, type Server} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -444,16 +444,28 @@ describe('cli.script.ts', () => {
         }
     });
 
-    it('rejects listing without a default config', async () => {
+    it('reports that no services are configured when the default config is missing', async () => {
         const temporaryDirectory = await mkdtemp(join(tmpdir(), 'ensure-service-'));
+        const env = {
+            ...process.env,
+            HOME: temporaryDirectory,
+        };
 
         try {
-            const {error} = await runEnsureServiceCli('list', {
-                ...process.env,
-                HOME: temporaryDirectory,
-            });
+            const listResult = await runEnsureServiceCli('list', env);
+            const restartResult = await runEnsureServiceCli('restart', env);
 
-            assert.isDefined(error);
+            assert.isUndefined(listResult.error);
+            assert.isUndefined(restartResult.error);
+            assert.isTrue(
+                [
+                    restartResult.stdout,
+                    restartResult.stderr,
+                ]
+                    .join('')
+                    .includes('No services are configured in'),
+            );
+            assert.isEmpty(await readdir(temporaryDirectory));
         } finally {
             await rm(temporaryDirectory, {
                 force: true,
@@ -462,8 +474,14 @@ describe('cli.script.ts', () => {
         }
     });
 
-    it('rejects installing without a default config, before changing anything', async () => {
+    it('rejects installing an invalid default config, before changing anything', async () => {
         const temporaryDirectory = await mkdtemp(join(tmpdir(), 'ensure-service-'));
+        const configDirectory = join(temporaryDirectory, '.config', 'ensure-service');
+        const invalidConfig = 'not a config';
+        await mkdir(configDirectory, {
+            recursive: true,
+        });
+        await writeFile(join(configDirectory, 'config.json'), invalidConfig);
 
         try {
             const {error} = await runEnsureServiceCli('install', {
@@ -472,7 +490,11 @@ describe('cli.script.ts', () => {
             });
 
             assert.isDefined(error);
-            assert.isEmpty(await readdir(temporaryDirectory));
+            assert.deepEquals(await readdir(temporaryDirectory), ['.config']);
+            assert.strictEquals(
+                await readFile(join(configDirectory, 'config.json'), 'utf8'),
+                invalidConfig,
+            );
         } finally {
             await rm(temporaryDirectory, {
                 force: true,

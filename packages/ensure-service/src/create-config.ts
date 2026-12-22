@@ -6,9 +6,15 @@ import {
     wrapInTry,
 } from '@augment-vir/common';
 import {writeJsonFile} from '@augment-vir/node';
+import {existsSync} from 'node:fs';
 import {basename} from 'node:path';
 import {assertValidShape, readJsonWithShape} from 'object-shape-tester';
-import {configShape, serviceNameShape, type ServiceOptions} from './config.js';
+import {
+    configShape,
+    type EnsureServiceConfig,
+    serviceNameShape,
+    type ServiceOptions,
+} from './config.js';
 import {assertValidPort} from './port.js';
 
 /**
@@ -26,6 +32,31 @@ export enum ConfigUpdate {
     Added = 'added',
     /** The current service was already in the config file. */
     Unchanged = 'unchanged',
+}
+
+/**
+ * Create a config file with no services if the file does not exist. An existing file is left alone,
+ * even if it is not a valid config.
+ *
+ * @category Internal
+ * @returns Whether the file was created.
+ */
+export async function ensureConfigFile(configPath: string) {
+    if (existsSync(configPath)) {
+        return false;
+    }
+
+    await writeJsonFile(
+        configPath,
+        {
+            services: {},
+        } satisfies EnsureServiceConfig,
+        {
+            includeTrailingNewLine: true,
+        },
+    );
+
+    return true;
 }
 
 /**

@@ -6,7 +6,12 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {readJsonWithShape} from 'object-shape-tester';
 import {configShape} from './config.js';
-import {ConfigUpdate, createEnsureServiceConfig, createServiceName} from './create-config.js';
+import {
+    ConfigUpdate,
+    createEnsureServiceConfig,
+    createServiceName,
+    ensureConfigFile,
+} from './create-config.js';
 
 async function withTemporaryConfig(
     callback: (
@@ -46,6 +51,28 @@ function useDefaultPort({defaultPort}: Readonly<{defaultPort: number}>) {
 async function readJson(path: string): Promise<unknown> {
     return JSON.parse(await readFile(path, 'utf8'));
 }
+
+describe(ensureConfigFile.name, () => {
+    it('creates a valid config with no services', async () => {
+        await withTemporaryConfig(async ({temporaryDirectory}) => {
+            const configPath = join(temporaryDirectory, 'missing-directory', 'config.json');
+
+            assert.isTrue(await ensureConfigFile(configPath));
+            assert.deepEquals(await readJsonWithShape(configPath, configShape), {
+                services: {},
+            });
+        });
+    });
+
+    it('leaves an existing file alone', async () => {
+        await withTemporaryConfig(async ({configPath}) => {
+            await writeFile(configPath, 'not a config');
+
+            assert.isFalse(await ensureConfigFile(configPath));
+            assert.strictEquals(await readFile(configPath, 'utf8'), 'not a config');
+        });
+    });
+});
 
 describe(createEnsureServiceConfig.name, () => {
     it('creates a config containing the current service', async () => {

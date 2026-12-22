@@ -19,7 +19,7 @@ import {installEnsureService} from './setup.js';
 const commandDescriptions: Record<CliCommand, string> = {
     [CliCommand.Ensure]: `'${CliCommand.Ensure} <config-path>' checks every service in a JSON, YAML, TOML, JavaScript, or TypeScript config file once and restarts the unhealthy ones.`,
     [CliCommand.Init]: `'${CliCommand.Init}' adds the current directory as a service in the default config file and runs that config once per minute.`,
-    [CliCommand.Install]: `'${CliCommand.Install}' only runs the default config file once per minute.`,
+    [CliCommand.Install]: `'${CliCommand.Install}' only runs the default config file once per minute, creating it with no services if it is missing.`,
     [CliCommand.List]: `'${CliCommand.List}' lists every service in the default config file, with the running processes of services started by ensure-service and the health of the rest.`,
     [CliCommand.Restart]: `'${CliCommand.Restart} [service-names...]' restarts services from the default config file.`,
     [CliCommand.Config]: `'${CliCommand.Config}' shows the default config file in your file explorer.`,

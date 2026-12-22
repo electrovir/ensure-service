@@ -6,6 +6,7 @@ import {
 import {Type} from '@sinclair/typebox';
 import {loadConfig} from 'config-vir';
 import {atLeastOneDurationShape} from 'date-vir';
+import {existsSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {assertValidShape, defineShape, nullableShape, recordShape} from 'object-shape-tester';
@@ -216,12 +217,16 @@ export function resolveConfigServices({
 
 /**
  * Load the config at {@link defaultConfigPath} and resolve its services with
- * {@link resolveConfigServices}.
+ * {@link resolveConfigServices}. A missing config file has no services.
  *
  * @category Internal
- * @throws Error if the default config file is missing or invalid.
+ * @throws Error if the default config file is invalid.
  */
 export async function loadDefaultConfigServices() {
+    if (!existsSync(defaultConfigPath)) {
+        return {};
+    }
+
     return resolveConfigServices(
         await loadConfig({
             configPath: defaultConfigPath,

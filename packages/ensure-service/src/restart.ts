@@ -14,7 +14,7 @@ import {acquireLock} from './file.js';
 
 /**
  * Restart each named service from the default config, whether or not it is healthy. When no names
- * are given, asks which services to restart.
+ * are given, asks which services to restart, or logs a warning when none are configured.
  *
  * @category Main
  * @throws Error before restarting anything if a name is not in the config.
@@ -34,7 +34,8 @@ export async function runRestart(serviceNames: ReadonlyArray<string>) {
             `No service named '${missingServiceNames.join("', '")}' in ${defaultConfigPath}.`,
         );
     } else if (!configServiceNames.length) {
-        throw new Error(`No services are configured in ${defaultConfigPath}.`);
+        log.warning(`No services are configured in ${defaultConfigPath}.`);
+        return;
     }
 
     const selectedServiceNames = serviceNames.length

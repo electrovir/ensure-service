@@ -17,7 +17,7 @@ import {runHealthCheck, serviceProcessLabelPrefix} from './service.js';
  * listed with their health check result, since their processes cannot be found.
  *
  * @category Main
- * @throws Error if the default config file is missing or invalid.
+ * @throws Error if the default config file is invalid.
  */
 export async function runList() {
     const processGroups = await listServiceProcessGroups();

@@ -78,7 +78,7 @@ Do steps 2 through 5 of [Init](#init) without adding a service, for example to s
 ensure-service install
 ```
 
-It fails when `~/.config/ensure-service/config.json` does not exist.
+If `~/.config/ensure-service/config.json` does not exist, it is created with no services. If the file is not a valid config, `install` fails without changing anything.
 
 ## Opening the config
 
