@@ -1,18 +1,25 @@
-import {assertWrap} from '@augment-vir/assert';
-import {awaitedForEach, getObjectTypedKeys, log} from '@augment-vir/common';
-import {select} from '@inquirer/prompts';
+import {assertWrap, check} from '@augment-vir/assert';
+import {
+    awaitedBlockingMap,
+    combineErrors,
+    ensureErrorAndPrependMessage,
+    getObjectTypedKeys,
+    log,
+} from '@augment-vir/common';
+import {checkbox} from '@inquirer/prompts';
 import {rm} from 'node:fs/promises';
-import {defaultConfigPath, loadDefaultConfigServices} from './config.js';
+import {defaultConfigPath, loadDefaultConfigServices, type Service} from './config.js';
 import {restartService} from './ensure.js';
 import {acquireLock} from './file.js';
 
 /**
  * Restart each named service from the default config, whether or not it is healthy. When no names
- * are given, asks which single service to restart.
+ * are given, asks which services to restart.
  *
  * @category Main
  * @throws Error before restarting anything if a name is not in the config.
- * @throws Error if a service is being checked by another ensure-service run at the same time.
+ * @throws Error after trying every service if any failed to restart, such as one being checked by
+ *   another ensure-service run at the same time.
  */
 export async function runRestart(serviceNames: ReadonlyArray<string>) {
     const services = await loadDefaultConfigServices();
@@ -32,33 +39,43 @@ export async function runRestart(serviceNames: ReadonlyArray<string>) {
 
     const selectedServiceNames = serviceNames.length
         ? serviceNames
-        : [
-              await select({
-                  message: 'Service to restart:',
-                  choices: configServiceNames,
-              }),
-          ];
+        : await checkbox({
+              message: 'Services to restart:',
+              choices: configServiceNames,
+              required: true,
+          });
 
-    await awaitedForEach(selectedServiceNames, async (serviceName) => {
-        const service = assertWrap.isDefined(services[serviceName]);
+    const errors = (
+        await awaitedBlockingMap(selectedServiceNames, async (serviceName) => {
+            try {
+                await lockAndRestartService({
+                    ...assertWrap.isDefined(services[serviceName]),
+                    serviceName,
+                });
+                return undefined;
+            } catch (error) {
+                return ensureErrorAndPrependMessage(error, `Failed to restart '${serviceName}'`);
+            }
+        })
+    ).filter(check.isDefined);
 
-        if (!(await acquireLock(service.lockFilePath, service.serviceStartTimeout))) {
-            throw new Error(
-                `Service '${serviceName}' is being checked by another ensure-service run. Try again shortly.`,
-            );
-        }
+    if (errors.length) {
+        throw combineErrors(errors);
+    }
+}
 
-        try {
-            const {logPath} = await restartService({
-                ...service,
-                serviceName,
-            });
+async function lockAndRestartService(service: Readonly<Service & {serviceName: string}>) {
+    if (!(await acquireLock(service.lockFilePath, service.serviceStartTimeout))) {
+        throw new Error('It is being checked by another ensure-service run. Try again shortly.');
+    }
 
-            log.success(`Restarted '${serviceName}'. Logs: ${logPath}`);
-        } finally {
-            await rm(service.lockFilePath, {
-                force: true,
-            });
-        }
-    });
+    try {
+        const {logPath} = await restartService(service);
+
+        log.success(`Restarted '${service.serviceName}'. Logs: ${logPath}`);
+    } finally {
+        await rm(service.lockFilePath, {
+            force: true,
+        });
+    }
 }

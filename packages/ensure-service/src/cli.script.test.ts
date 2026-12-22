@@ -251,6 +251,55 @@ describe('cli.script.ts', () => {
         }
     });
 
+    it('restarts the remaining services when one is locked', async () => {
+        const server = createServer();
+        const port = await listenOnAvailablePort(server);
+        /** Nothing may listen on the port, or the restart would kill this test's own process. */
+        await closeServer(server);
+        const temporaryDirectory = await mkdtemp(join(tmpdir(), 'ensure-service-'));
+        const lockedServiceLockPath = join(temporaryDirectory, 'locked.lock');
+
+        await writeFile(lockedServiceLockPath, '');
+        await writeDefaultConfig(temporaryDirectory, {
+            services: {
+                'locked-service': createCheckServerOptions({
+                    logDirPath: join(temporaryDirectory, 'locked-logs'),
+                    lockFilePath: lockedServiceLockPath,
+                    port: 3000,
+                }),
+                'test-service': createCheckServerOptions({
+                    logDirPath: join(temporaryDirectory, 'logs'),
+                    lockFilePath: join(temporaryDirectory, 'ensure.lock'),
+                    port,
+                }),
+            },
+        });
+
+        try {
+            const {error, stderr, stdout} = await runEnsureServiceCli(
+                [
+                    'restart',
+                    'locked-service',
+                    'test-service',
+                ],
+                {
+                    ...process.env,
+                    HOME: temporaryDirectory,
+                },
+            );
+
+            assert.isDefined(error);
+            assert.isTrue(stderr.includes("Failed to restart 'locked-service'"));
+            assert.isTrue(stdout.includes("Restarted 'test-service'."));
+            await access(lockedServiceLockPath);
+        } finally {
+            await rm(temporaryDirectory, {
+                force: true,
+                recursive: true,
+            });
+        }
+    });
+
     it('rejects restarting a service that is not in the default config', async () => {
         const temporaryDirectory = await mkdtemp(join(tmpdir(), 'ensure-service-'));
         const logDirPath = join(temporaryDirectory, 'logs');

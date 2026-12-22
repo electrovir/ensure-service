@@ -94,7 +94,7 @@ Restart services from `~/.config/ensure-service/config.json` right away, even if
 ensure-service restart api web-app
 ```
 
-With no service names, it asks which one service to restart. It fails without restarting anything if a name is not in the config, and it fails for a service that a scheduled run is checking at the same moment.
+With no service names, it shows a list to select one or more services to restart from. It fails without restarting anything if a name is not in the config, and it fails for a service that a scheduled run is checking at the same moment. One failing service does not stop the others from restarting.
 
 ## Finding service processes
 

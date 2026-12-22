@@ -63,7 +63,7 @@ try {
                 },
                 description: `
                     With 'ensure', the path to the config file.
-                    With 'restart', the names of the services to restart. When omitted, asks which service to restart.
+                    With 'restart', the names of the services to restart. When omitted, asks which services to restart.
                 `,
             },
             ...initArgs,
