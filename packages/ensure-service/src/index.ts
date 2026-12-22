@@ -7,6 +7,7 @@ export * from './ensure.js';
 export * from './file.js';
 export * from './init.js';
 export * from './launch-agent.js';
+export * from './list.js';
 export * from './port.js';
 export * from './process.js';
 export * from './restart.js';

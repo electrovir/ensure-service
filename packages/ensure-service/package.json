@@ -1,6 +1,6 @@
 {
     "name": "ensure-service",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "A simple CLI to ensure that your service's script is still running.",
     "keywords": [
         "service",
