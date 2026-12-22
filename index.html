@@ -1,5 +1,5 @@
-<!DOCTYPE html><html class="default" lang="en" data-base="./"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>ensure-service - v0.7.0</title><meta name="description" content="Documentation for ensure-service"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="assets/style.css?cache=1797888081292"/><link rel="stylesheet" href="assets/highlight.css?cache=1797888081292"/><script defer src="assets/main.js?cache=1797888081292"></script><script async src="assets/icons.js?cache=1797888081292" id="tsd-icons-script"></script><script async src="assets/search.js?cache=1797888081292" id="tsd-search-script"></script><script async src="assets/navigation.js?cache=1797888081292" id="tsd-nav-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
-<div class="tsd-toolbar-contents container"><a href="index.html" class="title">ensure-service - v0.7.0</a>
+<!DOCTYPE html><html class="default" lang="en" data-base="./"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>ensure-service - v1.0.0</title><meta name="description" content="Documentation for ensure-service"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="assets/style.css?cache=1797952230534"/><link rel="stylesheet" href="assets/highlight.css?cache=1797952230534"/><script defer src="assets/main.js?cache=1797952230534"></script><script async src="assets/icons.js?cache=1797952230534" id="tsd-icons-script"></script><script async src="assets/search.js?cache=1797952230534" id="tsd-search-script"></script><script async src="assets/navigation.js?cache=1797952230534" id="tsd-nav-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="index.html" class="title">ensure-service - v1.0.0</a>
 <div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
 <ul role="listbox" id="tsd-search-results"></ul>
 <div id="tsd-search-status" aria-live="polite" aria-atomic="true">
@@ -7,7 +7,7 @@
 <div class="container container-main">
 <div class="col-content">
 <div class="tsd-page-title">
-<h1>ensure-service - v0.7.0</h1></div>
+<h1>ensure-service - v1.0.0</h1></div>
 <div class="tsd-panel tsd-typography"><h1 id="ensure-service" class="tsd-anchor-link">ensure-service<a href="#ensure-service" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h1>
 <p>Restarts a configured service when its local HTTP health check fails. Most effective when run once per minute, which <code>ensure-service init</code> sets up.</p>
 <h2 id="install" class="tsd-anchor-link">Install<a href="#install" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
@@ -21,15 +21,16 @@
 
 <h2 id="init" class="tsd-anchor-link">Init<a href="#init" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>To set up this package and schedule it on a fresh server, run the following from the directory of the service you want to keep running:</p>
-<pre><code class="sh"><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">init</span><span class="hl-1"> </span><span class="hl-2">ensure-service</span>
+<pre><code class="sh"><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">init</span><span class="hl-1"> </span><span class="hl-2">ensure-service@latest</span>
 </code><button type="button">Copy</button></pre>
 
-<p>This installs <code>ensure-service</code> globally, unless it's already installed globally, and then runs <code>ensure-service init</code>. If <code>ensure-service</code> is already installed globally, you can run <code>ensure-service init</code> directly. It:</p>
+<p>Keep the <code>@latest</code>: without it, npm may reuse an older cached version of the initializer.</p>
+<p>This installs the latest <code>ensure-service</code> globally, replacing any older global version, and then runs <code>ensure-service init</code>. If <code>ensure-service</code> is already installed globally, you can run <code>ensure-service init</code> directly. It:</p>
 <ol>
 <li>Adds a service for the current directory to <code>~/.config/ensure-service/config.json</code>, creating the file if needed. Run it again from another directory to add another service.</li>
 <li>Removes non-interactive Bash guards from <code>~/.bashrc</code> when present.</li>
-<li>On macOS, installs and loads a LaunchAgent at <code>~/Library/LaunchAgents/com.electrovir.ensure-service.plist</code> that runs <code>ensure-service ~/.config/ensure-service/config.json</code> once per minute in bash with <code>~/.bashrc</code> loaded. It does not touch your crontab. A LaunchAgent runs in your login session, so services it starts can read your login keychain. Processes started from cron cannot, which logs out tools that keep credentials there, such as Claude Code.</li>
-<li>Elsewhere, adds the following to the top of your crontab, so every cron job runs in bash with <code>~/.bashrc</code> loaded, and adds a once-per-minute cron command that runs <code>ensure-service ~/.config/ensure-service/config.json</code> to the end of your crontab:<pre><code><span class="hl-4">SHELL</span><span class="hl-1">=/</span><span class="hl-5">bin</span><span class="hl-1">/</span><span class="hl-5">bash</span><br/><span class="hl-4">HOME</span><span class="hl-1">=&lt;</span><span class="hl-6">your</span><span class="hl-1"> </span><span class="hl-6">home</span><span class="hl-1"> </span><span class="hl-6">directory</span><span class="hl-1">&gt;</span><br/><span class="hl-1">BASH_ENV=$HOME/.bashrc</span>
+<li>On macOS, installs and loads a LaunchAgent at <code>~/Library/LaunchAgents/com.electrovir.ensure-service.plist</code> that runs <code>ensure-service ensure ~/.config/ensure-service/config.json</code> once per minute in bash with <code>~/.bashrc</code> loaded. It does not touch your crontab. A LaunchAgent runs in your login session, so services it starts can read your login keychain. Processes started from cron cannot, which logs out tools that keep credentials there, such as Claude Code.</li>
+<li>Elsewhere, adds the following to the top of your crontab, so every cron job runs in bash with <code>~/.bashrc</code> loaded, and adds a once-per-minute cron command that runs <code>ensure-service ensure ~/.config/ensure-service/config.json</code> to the end of your crontab:<pre><code><span class="hl-4">SHELL</span><span class="hl-1">=/</span><span class="hl-5">bin</span><span class="hl-1">/</span><span class="hl-5">bash</span><br/><span class="hl-4">HOME</span><span class="hl-1">=&lt;</span><span class="hl-6">your</span><span class="hl-1"> </span><span class="hl-6">home</span><span class="hl-1"> </span><span class="hl-6">directory</span><span class="hl-1">&gt;</span><br/><span class="hl-1">BASH_ENV=$HOME/.bashrc</span>
 </code><button>Copy</button></pre>
 
 <ul>
@@ -101,8 +102,8 @@
 <h2 id="usage" class="tsd-anchor-link">Usage<a href="#usage" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>This package is primarily intended to be used via CLI:</p>
 <ul>
-<li>global install: <code>ensure-service my-config.json</code></li>
-<li>repo install: <code>npx ensure-service my-config.json</code></li>
+<li>global install: <code>ensure-service ensure my-config.json</code></li>
+<li>repo install: <code>npx ensure-service ensure my-config.json</code></li>
 </ul>
 <p>Any file format supported by <a href="https://www.npmjs.com/package/config-vir"><code>config-vir</code></a> may be used for the config file.</p>
 <p>There is also a JS API exported by this package that you can import and use (see the types exported by this package to know how to use it)</p>
@@ -122,7 +123,7 @@
 <pre><code class="sh"><span class="hl-0">ensure-service</span><span class="hl-1"> </span><span class="hl-2">restart</span><span class="hl-1"> </span><span class="hl-2">api</span><span class="hl-1"> </span><span class="hl-2">web-app</span>
 </code><button type="button">Copy</button></pre>
 
-<p>With no service names, it asks which one service to restart. It fails without restarting anything if a name is not in the config, and it fails for a service that a scheduled run is checking at the same moment.</p>
+<p>With no service names, it shows a list to select one or more services to restart from. It fails without restarting anything if a name is not in the config, and it fails for a service that a scheduled run is checking at the same moment. One failing service does not stop the others from restarting.</p>
 <h2 id="finding-service-processes" class="tsd-anchor-link">Finding service processes<a href="#finding-service-processes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>Each service started by ensure-service runs in its own process group, led by a shell labeled <code>ensure-service:&lt;service-name&gt;</code>. List every service in <code>~/.config/ensure-service/config.json</code>, with the running processes of each one ensure-service started:</p>
 <pre><code class="sh"><span class="hl-0">ensure-service</span><span class="hl-1"> </span><span class="hl-2">list</span>
@@ -254,7 +255,7 @@
 <li><a href="#config"><span>Config</span></a></li>
 <li><a href="#tailscale"><span>Tailscale</span></a></li></ul></div></details></div>
 <div class="site-menu">
-<nav class="tsd-navigation"><a href="modules.html">ensure-service - v0.7.0</a>
+<nav class="tsd-navigation"><a href="modules.html">ensure-service - v1.0.0</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">
 <li>Loading...</li></ul></nav></div></div></div><footer>
 <p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
