@@ -3,7 +3,7 @@
 import {type RequiredAndNotNull, type SelectFrom} from '@augment-vir/common';
 import {convertDuration, type AtLeastOneDuration} from 'date-vir';
 import {spawn, type ChildProcess} from 'node:child_process';
-import {mkdir, open} from 'node:fs/promises';
+import {mkdir, open, readdir} from 'node:fs/promises';
 import {request as httpRequest, type IncomingMessage} from 'node:http';
 import {request as httpsRequest} from 'node:https';
 import {join} from 'node:path';
@@ -98,6 +98,26 @@ export async function startService({
     }
 
     return logPath;
+}
+
+/**
+ * Find the newest log file that {@link startService} wrote in a service's log directory. Other files
+ * in the directory are ignored.
+ *
+ * @category Internal
+ * @returns `undefined` if there is no log or the directory is missing or cannot be read.
+ */
+export async function findLatestLogPath(logDirPath: string) {
+    try {
+        const latestLogName = (await readdir(logDirPath))
+            .filter((fileName) => /^service-\d+\.log$/.test(fileName))
+            .toSorted()
+            .at(-1);
+
+        return latestLogName ? join(logDirPath, latestLogName) : undefined;
+    } catch {
+        return undefined;
+    }
 }
 
 function waitForServerSpawn(childProcess: ChildProcess) {

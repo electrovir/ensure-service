@@ -338,7 +338,7 @@ describe('cli.script.ts', () => {
         }
     });
 
-    it('lists configured services that ensure-service did not start with their health', async () => {
+    it('lists configured services without found processes with their health and latest log', async () => {
         const server = createServer((_request, response) => {
             response.end();
         });
@@ -348,6 +348,8 @@ describe('cli.script.ts', () => {
         await closeServer(closedServer);
         const temporaryDirectory = await mkdtemp(join(tmpdir(), 'ensure-service-'));
 
+        await mkdir(join(temporaryDirectory, 'unhealthy-logs'));
+        await writeFile(join(temporaryDirectory, 'unhealthy-logs', 'service-1.log'), '');
         await writeDefaultConfig(temporaryDirectory, {
             services: {
                 'healthy-service': createCheckServerOptions({
@@ -378,6 +380,11 @@ describe('cli.script.ts', () => {
             assert.isTrue(
                 stdout.includes(
                     `${logColors.bold}unhealthy-service${logColors.normalWeight} (unhealthy)`,
+                ),
+            );
+            assert.isTrue(
+                stdout.includes(
+                    'no running process found. Latest log: ~/unhealthy-logs/service-1.log',
                 ),
             );
         } finally {

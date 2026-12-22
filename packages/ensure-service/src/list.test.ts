@@ -17,7 +17,7 @@ const processGroups = parseServiceProcessGroups(
 describe(formatServiceProcessList.name, () => {
     it('separates services and shows how to stop each one', () => {
         const lines = formatServiceProcessList({
-            notStartedServiceHealth: {},
+            servicesWithoutFoundProcesses: {},
             homePath: '/home/user',
             processGroups,
         });
@@ -48,11 +48,25 @@ describe(formatServiceProcessList.name, () => {
         );
     });
 
-    it('lists configured services that ensure-service did not start by name with their health', () => {
+    it('lists configured services without found processes by name with their health', () => {
         const lines = formatServiceProcessList({
-            notStartedServiceHealth: {
-                ags: true,
-                web: false,
+            servicesWithoutFoundProcesses: {
+                ags: {
+                    isHealthy: true,
+                    latestLogPath: '/home/user/ags/logs/service-1.log',
+                },
+                web: {
+                    isHealthy: false,
+                    latestLogPath: '/home/user/web/logs/service-2.log',
+                },
+                zip: {
+                    isHealthy: false,
+                    latestLogPath: undefined,
+                },
+                zoo: {
+                    isHealthy: false,
+                    latestLogPath: '/home/user-logs/zoo/service-3.log',
+                },
             },
             homePath: '/home/user',
             processGroups: processGroups.filter(({serviceName}) => serviceName === 'hub'),
@@ -69,7 +83,7 @@ describe(formatServiceProcessList.name, () => {
             },
             {
                 colorKey: LogColorKey.Faint,
-                text: '  not started by ensure-service, so its processes cannot be listed',
+                text: '  running, but not in a process ensure-service can list',
             },
             {
                 colorKey: LogColorKey.Plain,
@@ -101,7 +115,31 @@ describe(formatServiceProcessList.name, () => {
             },
             {
                 colorKey: LogColorKey.Faint,
-                text: '  not started by ensure-service, so its processes cannot be listed',
+                text: '  no running process found. Latest log: ~/web/logs/service-2.log',
+            },
+            {
+                colorKey: LogColorKey.Plain,
+                text: '',
+            },
+            {
+                colorKey: LogColorKey.Info,
+                text: `${logColors.bold}zip${logColors.normalWeight} (unhealthy)`,
+            },
+            {
+                colorKey: LogColorKey.Faint,
+                text: '  no running process found',
+            },
+            {
+                colorKey: LogColorKey.Plain,
+                text: '',
+            },
+            {
+                colorKey: LogColorKey.Info,
+                text: `${logColors.bold}zoo${logColors.normalWeight} (unhealthy)`,
+            },
+            {
+                colorKey: LogColorKey.Faint,
+                text: '  no running process found. Latest log: /home/user-logs/zoo/service-3.log',
             },
         ]);
     });
@@ -109,7 +147,7 @@ describe(formatServiceProcessList.name, () => {
     it('says when nothing is configured or running', () => {
         assert.deepEquals(
             formatServiceProcessList({
-                notStartedServiceHealth: {},
+                servicesWithoutFoundProcesses: {},
                 homePath: '/home/user',
                 processGroups: [],
             }),

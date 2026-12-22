@@ -100,13 +100,13 @@ With no service names, it shows a list to select one or more services to restart
 
 ## Finding service processes
 
-Each service started by ensure-service runs in its own process group, led by a shell labeled `ensure-service:<service-name>`. List every service in `~/.config/ensure-service/config.json`, with the running processes of each one ensure-service started:
+Each service started by ensure-service runs in its own process group, led by a shell labeled `ensure-service:<service-name>`. List every service in `~/.config/ensure-service/config.json`, with the running processes that ensure-service finds for each one:
 
 ```sh
 ensure-service list
 ```
 
-A configured service that ensure-service did not start, such as one started by hand in a terminal, has no labeled shell, so its processes cannot be listed. It is listed with the result of its health check instead, run the same way as on each scheduled run. Running services that ensure-service started but that are no longer in the config are still listed.
+A configured service with no running labeled process group is listed with the result of its health check instead, run the same way as on each scheduled run. If it is unhealthy, no running process was found, and the path of its latest log is shown when it has one. If it is healthy, it is running where ensure-service cannot list it: it was started some other way, such as by hand in a terminal, or its labeled shell is gone, such as when its start command moves it into the background and exits. Running services that ensure-service started but that are no longer in the config are still listed.
 
 To stop a service and everything it started, run `kill -- -<process group>` for each process group that `ensure-service list` prints for it.
 

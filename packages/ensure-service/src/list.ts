@@ -1,7 +1,7 @@
+import {check} from '@augment-vir/assert';
 import {
     arrayToObject,
     getObjectTypedEntries,
-    getObjectTypedKeys,
     log,
     LogColorKey,
     logColors,
@@ -9,32 +9,36 @@ import {
 import {homedir} from 'node:os';
 import {loadDefaultConfigServices} from './config.js';
 import {listServiceProcessGroups, type parseServiceProcessGroups} from './process.js';
-import {runHealthCheck, serviceProcessLabelPrefix} from './service.js';
+import {findLatestLogPath, runHealthCheck, serviceProcessLabelPrefix} from './service.js';
 
 /**
  * Log every service in the default config, plus any other running service that ensure-service
- * started. Services that ensure-service started are listed with their processes. The rest are
- * listed with their health check result, since their processes cannot be found.
+ * started. Services with a running process group labeled by ensure-service are listed with their
+ * processes. The rest are listed with their health check result and, when unhealthy, their latest
+ * log.
  *
  * @category Main
  * @throws Error if the default config file is invalid.
  */
 export async function runList() {
     const processGroups = await listServiceProcessGroups();
-    const startedServiceNames = processGroups.map(({serviceName}) => serviceName);
+    const foundServiceNames = processGroups.map(({serviceName}) => serviceName);
 
     formatServiceProcessList({
-        notStartedServiceHealth: await arrayToObject(
+        servicesWithoutFoundProcesses: await arrayToObject(
             getObjectTypedEntries(await loadDefaultConfigServices()),
             async ([
                 serviceName,
                 service,
             ]) => {
-                return startedServiceNames.includes(serviceName)
+                return foundServiceNames.includes(serviceName)
                     ? undefined
                     : {
                           key: serviceName,
-                          value: await runHealthCheck(service),
+                          value: {
+                              isHealthy: await runHealthCheck(service),
+                              latestLogPath: await findLatestLogPath(service.logDirPath),
+                          },
                       };
             },
             {
@@ -53,24 +57,38 @@ export async function runList() {
  * matching `log` method: one block per service with a header, the command that stops it, and one
  * line per process. The leading shell's line shows the service's start command without the wrapper
  * ensure-service adds, and `homePath` is shortened to `~`. Each service in
- * `notStartedServiceHealth` gets a block with its health instead, sorted in among the others by
- * name.
+ * `servicesWithoutFoundProcesses` gets a block with its health instead, sorted in among the others
+ * by name.
  *
  * @category Internal
  */
 export function formatServiceProcessList({
-    notStartedServiceHealth,
+    servicesWithoutFoundProcesses,
     homePath,
     processGroups,
 }: Readonly<{
-    /** Health check results of configured services that ensure-service did not start. */
-    notStartedServiceHealth: Readonly<Record<string, boolean>>;
+    /**
+     * Configured services with no running process group labeled by ensure-service. An unhealthy one
+     * may have crashed or never been started. A healthy one was started some other way or no longer
+     * has its labeled shell.
+     */
+    servicesWithoutFoundProcesses: Readonly<
+        Record<
+            string,
+            Readonly<{
+                isHealthy: boolean;
+                latestLogPath: string | undefined;
+            }>
+        >
+    >;
     homePath: string;
     processGroups: ReadonlyArray<Readonly<ReturnType<typeof parseServiceProcessGroups>[number]>>;
 }>) {
-    const notStartedServiceNames = getObjectTypedKeys(notStartedServiceHealth);
+    const servicesWithoutFoundProcessesEntries = getObjectTypedEntries(
+        servicesWithoutFoundProcesses,
+    );
 
-    if (!processGroups.length && !notStartedServiceNames.length) {
+    if (!processGroups.length && !servicesWithoutFoundProcessesEntries.length) {
         return [
             {
                 colorKey: LogColorKey.Warning,
@@ -85,15 +103,31 @@ export function formatServiceProcessList({
         }),
     );
 
-    const notStartedServiceBlocks = notStartedServiceNames.map((serviceName) => {
-        return {
+    const withoutFoundProcessesBlocks = servicesWithoutFoundProcessesEntries.map(
+        ([
             serviceName,
-            summary: notStartedServiceHealth[serviceName] ? 'healthy' : 'unhealthy',
-            details: [
-                '  not started by ensure-service, so its processes cannot be listed',
-            ],
-        };
-    });
+            {isHealthy, latestLogPath},
+        ]) => {
+            return {
+                serviceName,
+                summary: isHealthy ? 'healthy' : 'unhealthy',
+                details: [
+                    isHealthy
+                        ? '  running, but not in a process ensure-service can list'
+                        : [
+                              '  no running process found',
+                              latestLogPath &&
+                                  `Latest log: ${shortenHomePath({
+                                      homePath,
+                                      path: latestLogPath,
+                                  })}`,
+                          ]
+                              .filter(check.isTruthy)
+                              .join('. '),
+                ],
+            };
+        },
+    );
     const processGroupBlocks = processGroups.map(({processes, processGroupIds, serviceName}) => {
         return {
             serviceName,
@@ -109,9 +143,10 @@ export function formatServiceProcessList({
                     )
                         .split(' ')
                         .map((word) => {
-                            return word.startsWith(homePath)
-                                ? `~${word.slice(homePath.length)}`
-                                : word;
+                            return shortenHomePath({
+                                homePath,
+                                path: word,
+                            });
                         })
                         .join(' ')}`;
                 }),
@@ -121,7 +156,7 @@ export function formatServiceProcessList({
 
     return [
         ...processGroupBlocks,
-        ...notStartedServiceBlocks,
+        ...withoutFoundProcessesBlocks,
     ]
         .toSorted((first, second) => first.serviceName.localeCompare(second.serviceName))
         .flatMap(({details, serviceName, summary}) => {
@@ -142,6 +177,18 @@ export function formatServiceProcessList({
                 }),
             ];
         });
+}
+
+function shortenHomePath({
+    homePath,
+    path,
+}: Readonly<{
+    homePath: string;
+    path: string;
+}>) {
+    return path === homePath || path.startsWith(`${homePath}/`)
+        ? `~${path.slice(homePath.length)}`
+        : path;
 }
 
 function cleanServiceShellCommand(command: string) {

@@ -5,12 +5,17 @@ import {randomString, shellQuote} from '@augment-vir/common';
 import {runShellCommand} from '@augment-vir/node';
 import {describe, it} from '@augment-vir/test';
 import {once} from 'node:events';
-import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {createServer, type Server} from 'node:http';
 import {createServer as createHttpsServer} from 'node:https';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
-import {createServiceProcessLabel, runHealthCheck, startService} from './service.js';
+import {
+    createServiceProcessLabel,
+    findLatestLogPath,
+    runHealthCheck,
+    startService,
+} from './service.js';
 
 async function listenOnAvailablePort(server: Server) {
     server.listen(0, '127.0.0.1');
@@ -156,6 +161,46 @@ describe(runHealthCheck.name, () => {
     });
 });
 
+describe(findLatestLogPath.name, () => {
+    it('finds the newest service log and ignores other files', async () => {
+        const logDirPath = await mkdtemp(join(tmpdir(), 'ensure-service-'));
+
+        try {
+            await Promise.all(
+                [
+                    'service-1700000000001.log',
+                    'service-1700000000002.log',
+                    'service-worker.log',
+                ].map((fileName) => writeFile(join(logDirPath, fileName), '')),
+            );
+
+            assert.strictEquals(
+                await findLatestLogPath(logDirPath),
+                join(logDirPath, 'service-1700000000002.log'),
+            );
+        } finally {
+            await rm(logDirPath, {
+                force: true,
+                recursive: true,
+            });
+        }
+    });
+
+    it('finds nothing when the log directory is empty or missing', async () => {
+        const logDirPath = await mkdtemp(join(tmpdir(), 'ensure-service-'));
+
+        try {
+            assert.isUndefined(await findLatestLogPath(logDirPath));
+            assert.isUndefined(await findLatestLogPath(join(logDirPath, 'missing')));
+        } finally {
+            await rm(logDirPath, {
+                force: true,
+                recursive: true,
+            });
+        }
+    });
+});
+
 describe(startService.name, () => {
     it('starts a shell command and captures its output in a log file', async () => {
         const temporaryDirectory = await mkdtemp(join(tmpdir(), 'ensure-service-'));
@@ -174,6 +219,7 @@ describe(startService.name, () => {
             });
 
             assert.strictEquals(dirname(logPath), logDirPath);
+            assert.strictEquals(await findLatestLogPath(logDirPath), logPath);
             await waitUntil.isTrue(
                 async () => (await readFile(logPath, 'utf8')).includes('service started'),
                 {
