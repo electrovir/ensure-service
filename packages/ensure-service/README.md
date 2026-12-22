@@ -21,10 +21,12 @@ npm i -g ensure-service
 To set up this package and schedule it on a fresh server, run the following from the directory of the service you want to keep running:
 
 ```sh
-npm init ensure-service
+npm init ensure-service@latest
 ```
 
-This installs `ensure-service` globally, unless it's already installed globally, and then runs `ensure-service init`. If `ensure-service` is already installed globally, you can run `ensure-service init` directly. It:
+Keep the `@latest`: without it, npm may reuse an older cached version of the initializer.
+
+This installs the latest `ensure-service` globally, replacing any older global version, and then runs `ensure-service init`. If `ensure-service` is already installed globally, you can run `ensure-service init` directly. It:
 
 1. Adds a service for the current directory to `~/.config/ensure-service/config.json`, creating the file if needed. Run it again from another directory to add another service.
 2. Removes non-interactive Bash guards from `~/.bashrc` when present.
