@@ -262,6 +262,38 @@ describe(parseServiceProcessGroups.name, () => {
         );
     });
 
+    it('omits defunct processes but keeps the group of a defunct leader', () => {
+        assert.deepEquals(
+            parseServiceProcessGroups(
+                [
+                    String.raw`  100     1   100 /bin/sh -c npm run start\012exit $? ensure-service:api`,
+                    '  101   100   100 <defunct>',
+                    '  102   100   102 [node] <defunct>',
+                    '  103     1   102 node worker.js',
+                ].join('\n'),
+            ),
+            [
+                {
+                    processes: [
+                        {
+                            command: String.raw`/bin/sh -c npm run start\012exit $? ensure-service:api`,
+                            processId: 100,
+                        },
+                        {
+                            command: 'node worker.js',
+                            processId: 103,
+                        },
+                    ],
+                    processGroupIds: [
+                        100,
+                        102,
+                    ],
+                    serviceName: 'api',
+                },
+            ],
+        );
+    });
+
     it('includes the group of a process with a line separator in its arguments', () => {
         assert.deepEquals(
             parseServiceProcessGroups(

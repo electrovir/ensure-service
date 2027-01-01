@@ -108,7 +108,7 @@ export async function listServiceProcessGroups() {
  * Parse `ps -o pid= -o ppid= -o pgid= -o command=` output into the services
  * {@link listServiceProcessGroups} returns. Each service's process groups are its labeled shell's
  * group plus every group led by one of the shell's descendants, and its processes are every process
- * in those groups.
+ * in those groups that hasn't exited.
  *
  * @category Internal
  */
@@ -159,7 +159,16 @@ export function parseServiceProcessGroups(psOutput: string) {
 
             return {
                 processes: processes
-                    .filter((groupProcess) => processGroupIds.includes(groupProcess.processGroupId))
+                    .filter((groupProcess) => {
+                        /**
+                         * Defunct processes are dropped only here because a defunct group leader's
+                         * group can still have running processes that need to be killed.
+                         */
+                        return (
+                            !isDefunctCommand(groupProcess.command) &&
+                            processGroupIds.includes(groupProcess.processGroupId)
+                        );
+                    })
                     .map((groupProcess) => {
                         return {
                             command: groupProcess.command,
@@ -172,6 +181,14 @@ export function parseServiceProcessGroups(psOutput: string) {
         },
         check.isDefined,
     ).toSorted((first, second) => first.serviceName.localeCompare(second.serviceName));
+}
+
+/**
+ * Detect what `ps` prints in place of the command of a process that exited but that its parent
+ * hasn't cleaned up: `<defunct>` on macOS and `[name] <defunct>` on Linux.
+ */
+function isDefunctCommand(command: string) {
+    return /^(?:\[.*\] )?<defunct>$/.test(command);
 }
 
 /** Annotated because the function is recursive. */
