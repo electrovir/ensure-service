@@ -116,7 +116,7 @@ export function parseServiceProcessGroups(psOutput: string) {
     const processes = filterMap(
         trimAndSplitLines(psOutput),
         (line) => {
-            const match = /^(\d+)\s+(\d+)\s+(\d+)\s(.*)$/.exec(line.trim());
+            const match = /^(\d+)\s+(\d+)\s+(\d+)\s(.*)$/s.exec(line.trim());
 
             return match
                 ? {

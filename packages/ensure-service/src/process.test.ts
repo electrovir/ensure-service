@@ -262,6 +262,23 @@ describe(parseServiceProcessGroups.name, () => {
         );
     });
 
+    it('includes the group of a process with a line separator in its arguments', () => {
+        assert.deepEquals(
+            parseServiceProcessGroups(
+                [
+                    String.raw`  100     1   100 /bin/sh -c npm run start\012exit $? ensure-service:api`,
+                    '  101   100   101 node worker.js first\u2028second',
+                ].join('\n'),
+            ).map(({processGroupIds}) => processGroupIds),
+            [
+                [
+                    100,
+                    101,
+                ],
+            ],
+        );
+    });
+
     it('ignores processes that only mention a label', () => {
         assert.deepEquals(
             parseServiceProcessGroups(
